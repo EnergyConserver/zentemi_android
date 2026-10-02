@@ -1,6 +1,7 @@
 package com.example.padifeni_android.presentation.view
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -26,15 +27,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.padifeni_android.R
 
 @Composable
-fun CrearCuentaScreen() {
+fun CrearCuentaScreen(
+    onIniciarSesionClick: () -> Unit
+) {
     var nombre by remember { mutableStateOf("") }
     var correo by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -82,7 +89,7 @@ fun CrearCuentaScreen() {
             onValueChange = { nombre = it },
             placeholder = {
                 Text(
-                    text = "Juan Pérez.",
+                    text = "John Doe",
                     color= Color(0xFFE0DAF0)
                 )},
             isError = nombreError,
@@ -180,6 +187,30 @@ fun CrearCuentaScreen() {
                 fontSize = 12.sp
             )
         }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Text(
+            text = buildAnnotatedString {
+                append("¿Ya tienes una cuenta? ")
+
+                withStyle(
+                    style = SpanStyle(
+                        color = Color(0xFF5B21B6),
+                        textDecoration = TextDecoration.Underline
+                    )
+                ) {
+                    append("Inicia sesión")
+                }
+            },
+            color = Color(0xFFA5A1B3),
+            fontSize = 12.sp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    onIniciarSesionClick()
+                }
+        )
 
         Spacer(modifier = Modifier.height(40.dp))
 

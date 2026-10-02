@@ -4,28 +4,35 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
 import com.example.padifeni_android.presentation.view.CrearCuentaScreen
-import com.example.padifeni_android.ui.theme.PadiFeni_AndroidTheme
+import com.example.padifeni_android.presentation.view.IniciarSesionScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            CrearCuentaScreen()
+            val navController = rememberNavController()
+            NavHost(
+                navController = navController,
+                startDestination = "inicio"
+            ) {
+                composable("inicio") {
+                    IniciarSesionScreen(
+                        onCrearCuentaClick = { navController.navigate("crear_cuenta") }
+                    )
+                }
+                composable("crear_cuenta") {
+                    CrearCuentaScreen(
+                        onIniciarSesionClick = { navController.popBackStack() }
+                    )
+                }
+            }
         }
     }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun CrearCuentaPreview() {
-    CrearCuentaScreen()
 }
