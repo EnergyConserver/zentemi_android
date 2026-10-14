@@ -1,0 +1,222 @@
+package com.example.padifeni_android.presentation.view
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.padifeni_android.R
+import com.example.padifeni_android.domain.model.AprendeItem
+import com.example.padifeni_android.presentation.viewmodel.AprendeViewModel
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AprendeScreen(
+    viewModel: AprendeViewModel,
+    onMenuClick: () -> Unit = {},
+    onFabClick: () -> Unit = {}
+) {
+    val items = viewModel.items.value
+
+    Scaffold(
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = onFabClick,
+                containerColor = Color(0xFF6B46C1),
+                contentColor = Color.White,
+                shape = CircleShape
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.tune),
+                    contentDescription = "Filtro"
+                )
+            }
+        },
+        containerColor = Color(0xFFF8F6FC)
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = Color.White,
+                shadowElevation = 12.dp,
+                shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 20.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(end = 16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = onMenuClick) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.sort),
+                                    contentDescription = "Menú",
+                                    tint = Color(0xFF4C18C9)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Aprende",
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFBFA8FF)
+                            )
+                        }
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_logo_name),
+                            contentDescription = "Logo",
+                            modifier = Modifier
+                                .width(140.dp)
+                                .height(46.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 4.dp)
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.learn_icon),
+                    contentDescription = "Icono Sección",
+                    tint = Color(0xFFBFA8FF),
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Seccion 1",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF9370DB)
+                )
+            }
+            HorizontalDivider(
+                color = Color(0xFFBFA8FF).copy(alpha = 0.5f),
+                thickness = 1.dp,
+                modifier = Modifier.padding(bottom = 12.dp)
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+            // Lista modular gestionada mediante LazyColumn
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                items(items) { item ->
+                    AprendeCard(item = item)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AprendeCard(item: AprendeItem) {
+    Card(
+        modifier = Modifier
+            .width(250.dp)
+            .aspectRatio(208f / 254f),
+        shape = RoundedCornerShape(24.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White)
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+                Image(
+                    painter = painterResource(id = item.imageRes),
+                    contentDescription = item.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                IconButton(
+                    onClick = { /* Acción de audio */ },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(10.dp)
+                        .size(36.dp)
+                        .background(Color(0xFF7C3AED).copy(alpha = 0.7f), shape = CircleShape)
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.sound),
+                        contentDescription = "Audio",
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = item.title,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF4C18C9)
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = item.subtitle,
+                    fontSize = 14.sp,
+                    color = Color(0xFFA5A1B3),
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+    }
+}
