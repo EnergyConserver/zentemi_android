@@ -39,7 +39,8 @@ import com.example.padifeni_android.R
 
 @Composable
 fun IniciarSesionScreen(
-    onCrearCuentaClick: () -> Unit
+    onCrearCuentaClick: () -> Unit,
+    onLoginSuccess:() -> Unit
 ) {
     var correo by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -73,13 +74,18 @@ fun IniciarSesionScreen(
             text = "Iniciar sesión",
             fontSize = 24.sp,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF5B21B6)
+            color = Color(0xFF4C18C9)
         )
 
         Spacer(modifier = Modifier.height(48.dp))
 
         // Campo Correo
-        Text(text = "Correo", color = Color(0xFF5B21B6), fontWeight = FontWeight.Medium)
+        Text(
+            text = "Correo",
+            color = Color(0xFF4C18C9),
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.align(Alignment.Start)
+        )
         Spacer(modifier = Modifier.height(4.dp))
         OutlinedTextField(
             value = correo,
@@ -111,7 +117,12 @@ fun IniciarSesionScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         // Campo Contraseña
-        Text(text = "Contraseña", color = Color(0xFF5B21B6), fontWeight = FontWeight.Medium)
+        Text(
+            text = "Contraseña",
+            color = Color(0xFF4C18C9),
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.align(Alignment.Start)
+        )
         Spacer(modifier = Modifier.height(4.dp))
         OutlinedTextField(
             value = password,
@@ -193,13 +204,14 @@ fun IniciarSesionScreen(
                 correoFormatoError = correo.isNotBlank() && !android.util.Patterns.EMAIL_ADDRESS.matcher(correo).matches()
                 if (!correoError && !correoFormatoError && !passwordError) {
                     isLoading = true
+                    onLoginSuccess()
                 }
             },
             enabled = !isLoading,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF5B21B6)),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4C18C9)),
             shape = RoundedCornerShape(12.dp)
         ) {
             Text(
