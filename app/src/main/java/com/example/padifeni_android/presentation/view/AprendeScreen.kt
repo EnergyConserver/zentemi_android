@@ -29,6 +29,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -49,112 +51,124 @@ fun AprendeScreen(
     onFabClick: () -> Unit = {}
 ) {
     val items = viewModel.items.value
+    val isMenuOpen = remember { mutableStateOf(false) }
 
-    Scaffold(
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = onFabClick,
-                containerColor = Color(0xFF6B46C1),
-                contentColor = Color.White,
-                shape = CircleShape
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.tune),
-                    contentDescription = "Filtro"
-                )
-            }
-        },
-        containerColor = Color(0xFFF8F6FC)
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = Color.White,
-                shadowElevation = 12.dp,
-                shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 20.dp)
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            floatingActionButton = {
+                FloatingActionButton(
+                    onClick = onFabClick,
+                    containerColor = Color(0xFF6B46C1),
+                    contentColor = Color.White,
+                    shape = CircleShape
                 ) {
-                    Row(
+                    Icon(
+                        painter = painterResource(id = R.drawable.tune),
+                        contentDescription = "Filtro"
+                    )
+                }
+            },
+            containerColor = Color(0xFFF8F6FC)
+        ) { paddingValues ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Color.White,
+                    shadowElevation = 12.dp,
+                    shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
+                ) {
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(end = 16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(horizontal = 20.dp, vertical = 20.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = onMenuClick) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.sort),
-                                    contentDescription = "Menú",
-                                    tint = Color(0xFF4C18C9)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(end = 16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = { isMenuOpen.value = true }) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.sort),
+                                        contentDescription = "Menú",
+                                        tint = Color(0xFF4C18C9)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Aprende",
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFBFA8FF)
                                 )
                             }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Aprende",
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFBFA8FF)
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_logo_name),
+                                contentDescription = "Logo",
+                                modifier = Modifier
+                                    .width(140.dp)
+                                    .height(46.dp),
+                                contentScale = ContentScale.Fit
                             )
                         }
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_logo_name),
-                            contentDescription = "Logo",
-                            modifier = Modifier
-                                .width(140.dp)
-                                .height(46.dp),
-                            contentScale = ContentScale.Fit
-                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
+                }
 
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 4.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.learn_icon),
+                        contentDescription = "Icono Sección",
+                        tint = Color(0xFFBFA8FF),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Seccion 1",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF9370DB)
+                    )
+                }
+                HorizontalDivider(
+                    color = Color(0xFFBFA8FF).copy(alpha = 0.5f),
+                    thickness = 1.dp,
+                    modifier = Modifier.padding(bottom = 12.dp)
+                )
+
+                Spacer(modifier = Modifier.height(24.dp))
+                // Lista modular gestionada mediante LazyColumn
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(items) { item ->
+                        AprendeCard(item = item)
+                    }
                 }
             }
-
-            Spacer(modifier = Modifier.height(12.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 4.dp)
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.learn_icon),
-                    contentDescription = "Icono Sección",
-                    tint = Color(0xFFBFA8FF),
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Seccion 1",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF9370DB)
-                )
-            }
-            HorizontalDivider(
-                color = Color(0xFFBFA8FF).copy(alpha = 0.5f),
-                thickness = 1.dp,
-                modifier = Modifier.padding(bottom = 12.dp)
+        }
+        if (isMenuOpen.value) {
+            MenuDrawer(
+                currentRoute = "aprende",
+                onDismiss = { isMenuOpen.value = false },
+                onNavigate = { route ->
+                    isMenuOpen.value = false
+                }
             )
-
-            Spacer(modifier = Modifier.height(24.dp))
-            // Lista modular gestionada mediante LazyColumn
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxSize()
-            ) {
-                items(items) { item ->
-                    AprendeCard(item = item)
-                }
-            }
         }
     }
 }
