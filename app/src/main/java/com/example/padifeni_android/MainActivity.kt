@@ -15,8 +15,10 @@ import com.example.padifeni_android.data.datasource.AuthLocalDataSource
 import com.example.padifeni_android.data.datasource.AuthRemoteDataSource
 import com.example.padifeni_android.data.repository.AprendeRepositoryImpl
 import com.example.padifeni_android.data.repository.AuthRepositoryImpl
+import com.example.padifeni_android.data.repository.PerfilRepositoryImpl
 import com.example.padifeni_android.data.repository.TiendaRepositoryImpl
 import com.example.padifeni_android.domain.usecase.GetAprendeItemsUseCase
+import com.example.padifeni_android.domain.usecase.GetPerfilDataUseCase
 import com.example.padifeni_android.domain.usecase.GetTiendaDataUseCase
 import com.example.padifeni_android.domain.usecase.VerifyCodeUseCase
 import com.example.padifeni_android.presentation.view.AprendeScreen
@@ -25,10 +27,12 @@ import com.example.padifeni_android.presentation.view.CrearPartidaScreen
 import com.example.padifeni_android.presentation.view.IniciarSesionScreen
 import com.example.padifeni_android.presentation.view.JuegaScreen
 import com.example.padifeni_android.presentation.view.PartidaEnCursoScreen
+import com.example.padifeni_android.presentation.view.PerfilScreen
 import com.example.padifeni_android.presentation.view.TiendaScreen
 import com.example.padifeni_android.presentation.view.VerifyCodeScreen
 import com.example.padifeni_android.presentation.viewmodel.AprendeViewModel
 import com.example.padifeni_android.presentation.viewmodel.CrearPartidaViewModel
+import com.example.padifeni_android.presentation.viewmodel.PerfilViewModel
 import com.example.padifeni_android.presentation.viewmodel.TiendaViewModel
 import com.example.padifeni_android.presentation.viewmodel.VerifyViewModel
 import kotlinx.coroutines.flow.first
@@ -149,6 +153,23 @@ class MainActivity : ComponentActivity() {
                     )
 
                     TiendaScreen(
+                        viewModel = viewModel,
+                        navController = navController
+                    )
+                }
+                composable("perfil") {
+                    val viewModel: PerfilViewModel = viewModel(
+                        factory = object : ViewModelProvider.Factory {
+                            @Suppress("UNCHECKED_CAST")
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                val repository = PerfilRepositoryImpl()
+                                val useCase = GetPerfilDataUseCase(repository)
+                                return PerfilViewModel(useCase) as T
+                            }
+                        }
+                    )
+
+                    PerfilScreen(
                         viewModel = viewModel,
                         navController = navController
                     )
