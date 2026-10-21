@@ -15,7 +15,9 @@ import com.example.padifeni_android.data.datasource.AuthLocalDataSource
 import com.example.padifeni_android.data.datasource.AuthRemoteDataSource
 import com.example.padifeni_android.data.repository.AprendeRepositoryImpl
 import com.example.padifeni_android.data.repository.AuthRepositoryImpl
+import com.example.padifeni_android.data.repository.TiendaRepositoryImpl
 import com.example.padifeni_android.domain.usecase.GetAprendeItemsUseCase
+import com.example.padifeni_android.domain.usecase.GetTiendaDataUseCase
 import com.example.padifeni_android.domain.usecase.VerifyCodeUseCase
 import com.example.padifeni_android.presentation.view.AprendeScreen
 import com.example.padifeni_android.presentation.view.CrearCuentaScreen
@@ -23,9 +25,11 @@ import com.example.padifeni_android.presentation.view.CrearPartidaScreen
 import com.example.padifeni_android.presentation.view.IniciarSesionScreen
 import com.example.padifeni_android.presentation.view.JuegaScreen
 import com.example.padifeni_android.presentation.view.PartidaEnCursoScreen
+import com.example.padifeni_android.presentation.view.TiendaScreen
 import com.example.padifeni_android.presentation.view.VerifyCodeScreen
 import com.example.padifeni_android.presentation.viewmodel.AprendeViewModel
 import com.example.padifeni_android.presentation.viewmodel.CrearPartidaViewModel
+import com.example.padifeni_android.presentation.viewmodel.TiendaViewModel
 import com.example.padifeni_android.presentation.viewmodel.VerifyViewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -130,6 +134,23 @@ class MainActivity : ComponentActivity() {
                     PartidaEnCursoScreen(
                         navController = navController,
                         pinSala = pin
+                    )
+                }
+                composable("tienda") {
+                    val viewModel: TiendaViewModel = viewModel(
+                        factory = object : ViewModelProvider.Factory {
+                            @Suppress("UNCHECKED_CAST")
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                val repository = TiendaRepositoryImpl()
+                                val useCase = GetTiendaDataUseCase(repository)
+                                return TiendaViewModel(useCase) as T
+                            }
+                        }
+                    )
+
+                    TiendaScreen(
+                        viewModel = viewModel,
+                        navController = navController
                     )
                 }
             }
