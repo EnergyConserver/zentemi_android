@@ -4,51 +4,132 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import com.example.padifeni_android.data.datasource.AuthLocalDataSource
+import com.example.padifeni_android.data.datasource.AuthRemoteDataSource
 import com.example.padifeni_android.data.repository.AprendeRepositoryImpl
+import com.example.padifeni_android.data.repository.AuthRepositoryImpl
 import com.example.padifeni_android.domain.usecase.GetAprendeItemsUseCase
+import com.example.padifeni_android.domain.usecase.VerifyCodeUseCase
 import com.example.padifeni_android.presentation.view.AprendeScreen
 import com.example.padifeni_android.presentation.view.CrearCuentaScreen
+import com.example.padifeni_android.presentation.view.CrearPartidaScreen
 import com.example.padifeni_android.presentation.view.IniciarSesionScreen
+import com.example.padifeni_android.presentation.view.JuegaScreen
+import com.example.padifeni_android.presentation.view.PartidaEnCursoScreen
+import com.example.padifeni_android.presentation.view.VerifyCodeScreen
 import com.example.padifeni_android.presentation.viewmodel.AprendeViewModel
+import com.example.padifeni_android.presentation.viewmodel.CrearPartidaViewModel
+import com.example.padifeni_android.presentation.viewmodel.VerifyViewModel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        val localDataSource = AuthLocalDataSource(applicationContext)
+        val isLoggedIn = runBlocking {
+            localDataSource.isLoggedIn.first()
+        }
+        val startScreen = if (isLoggedIn) "aprende" else "inicio"
+
         setContent {
             val navController = rememberNavController()
+            val coroutineScope = rememberCoroutineScope()
             NavHost(
                 navController = navController,
-                startDestination = "inicio"
+                startDestination = startScreen
             ) {
                 composable("inicio") {
                     IniciarSesionScreen(
                         onCrearCuentaClick = { navController.navigate("crear_cuenta") },
                         onLoginSuccess = {
+                            coroutineScope.launch {
+                                localDataSource.setLoggedIn(true)
+                            }
                             navController.navigate("aprende") { popUpTo("inicio") {inclusive = true} }
                         }
                     )
                 }
                 composable("crear_cuenta") {
                     CrearCuentaScreen(
-                        onIniciarSesionClick = { navController.popBackStack() }
+                        onIniciarSesionClick = { navController.popBackStack() },
+                        onRegistroSuccess = { correoIngresado ->
+                            navController.navigate("verificacion_codigo/$correoIngresado")
+                        }
                     )
                 }
                 composable("aprende") {
                     // Inicializamos manualmente las dependencias de Clean Architecture por ahora
-                    val repository = AprendeRepositoryImpl()
-                    val useCase = GetAprendeItemsUseCase(repository)
-                    val viewModel = AprendeViewModel(useCase)
+                    val viewModel: AprendeViewModel = viewModel(
+                        factory = object : ViewModelProvider.Factory {
+                            @Suppress("UNCHECKED_CAST")
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                val repository = AprendeRepositoryImpl()
+                                val useCase = GetAprendeItemsUseCase(repository)
+                                return AprendeViewModel(useCase) as T
+                            }
+                        }
+                    )
 
                     AprendeScreen(
+                        navController = navController,
                         viewModel = viewModel,
                         onMenuClick = { /* Acción para abrir tu menú lateral si lo tienes */ },
                         onFabClick = { /* Acción para el botón flotante */ }
+                    )
+                }
+                composable("verificacion_codigo/{correo}") { backStackEntry ->
+                    val correo = backStackEntry.arguments?.getString("correo") ?: ""
+
+                    val viewModel: VerifyViewModel = viewModel(
+                        factory = object : ViewModelProvider.Factory {
+                            @Suppress("UNCHECKED_CAST")
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                val remoteDataSource = AuthRemoteDataSource()
+                                val localDataSource = AuthLocalDataSource(applicationContext)
+                                val repository = AuthRepositoryImpl(remoteDataSource, localDataSource)
+                                val useCase = VerifyCodeUseCase(repository)
+                                return VerifyViewModel(useCase) as T
+                            }
+                        }
+                    )
+
+                    VerifyCodeScreen(
+                        correo = correo,
+                        viewModel = viewModel,
+                        onVerifiedSuccess = {
+                            navController.navigate("aprende") {
+                                popUpTo("inicio") { inclusive = true }
+                            }
+                        },
+                        onBackClick = { navController.popBackStack() }
+                    )
+                }
+                composable("juega") {
+                    JuegaScreen(navController = navController)
+                }
+                composable("crear_partida") {
+                    val viewModel: CrearPartidaViewModel = viewModel()
+                    CrearPartidaScreen(
+                        navController = navController,
+                        viewModel = viewModel
+                    )
+                }
+                composable("partida_en_curso/{pin}") { backStackEntry ->
+                    val pin = backStackEntry.arguments?.getString("pin") ?: ""
+                    PartidaEnCursoScreen(
+                        navController = navController,
+                        pinSala = pin
                     )
                 }
             }

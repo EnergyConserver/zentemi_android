@@ -39,6 +39,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigation.NavController
 import com.example.padifeni_android.R
 import com.example.padifeni_android.domain.model.AprendeItem
 import com.example.padifeni_android.presentation.viewmodel.AprendeViewModel
@@ -47,6 +48,7 @@ import com.example.padifeni_android.presentation.viewmodel.AprendeViewModel
 @Composable
 fun AprendeScreen(
     viewModel: AprendeViewModel,
+    navController: NavController,
     onMenuClick: () -> Unit = {},
     onFabClick: () -> Unit = {}
 ) {
@@ -164,10 +166,8 @@ fun AprendeScreen(
         if (isMenuOpen.value) {
             MenuDrawer(
                 currentRoute = "aprende",
+                navController = navController,
                 onDismiss = { isMenuOpen.value = false },
-                onNavigate = { route ->
-                    isMenuOpen.value = false
-                }
             )
         }
     }

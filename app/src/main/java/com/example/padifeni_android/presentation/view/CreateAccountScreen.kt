@@ -40,7 +40,8 @@ import com.example.padifeni_android.R
 
 @Composable
 fun CrearCuentaScreen(
-    onIniciarSesionClick: () -> Unit
+    onIniciarSesionClick: () -> Unit,
+    onRegistroSuccess: (String) -> Unit
 ) {
     var nombre by remember { mutableStateOf("") }
     var correo by remember { mutableStateOf("") }
@@ -238,6 +239,7 @@ fun CrearCuentaScreen(
                 correoFormatoError = correo.isNotBlank() && !android.util.Patterns.EMAIL_ADDRESS.matcher(correo).matches()
                 if (!nombreError && !correoError && !correoFormatoError && !passwordError) {
                     isLoading = true
+                    onRegistroSuccess(correo)
                 }
             },
             enabled = !isLoading,

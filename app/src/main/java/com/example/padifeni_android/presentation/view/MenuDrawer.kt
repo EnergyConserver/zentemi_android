@@ -21,6 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -29,14 +30,19 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigation.NavController
 import com.example.padifeni_android.R
+import com.example.padifeni_android.data.datasource.AuthLocalDataSource
+import kotlinx.coroutines.launch
 
 @Composable
 fun MenuDrawer(
     currentRoute: String,
+    navController: NavController,
     onDismiss: () -> Unit,
-    onNavigate: (String) -> Unit
 ) {
+    val coroutineScope = rememberCoroutineScope()
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -78,10 +84,34 @@ fun MenuDrawer(
 
                 Spacer(modifier = Modifier.height(32.dp))
 
-                MenuItem(icon = R.drawable.ic_book, title = "Aprende", isSelected = currentRoute == "aprende") { onNavigate("aprende") }
-                MenuItem(icon = R.drawable.ic_control, title = "Juega", isSelected = currentRoute == "juega") { onNavigate("juega") }
-                MenuItem(icon = R.drawable.ic_tienda, title = "Tienda", isSelected = currentRoute == "tienda") { onNavigate("tienda") }
-                MenuItem(icon = R.drawable.ic_profile, title = "Mi Perfil", isSelected = currentRoute == "perfil") { onNavigate("perfil") }
+                MenuItem(icon = R.drawable.ic_book, title = "Aprende", isSelected = currentRoute == "aprende") {
+                    navController.navigate("aprende") {
+                        popUpTo("aprende") { inclusive = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
+                MenuItem(icon = R.drawable.ic_control, title = "Juega", isSelected = currentRoute == "juega") {
+                    navController.navigate("juega") {
+                        popUpTo("aprende") { inclusive = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
+                MenuItem(icon = R.drawable.ic_tienda, title = "Tienda", isSelected = currentRoute == "tienda") {
+                    navController.navigate("tienda") {
+                        popUpTo("aprende") { inclusive = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
+                MenuItem(icon = R.drawable.ic_profile, title = "Mi Perfil", isSelected = currentRoute == "perfil") {
+                    navController.navigate("perfil") {
+                        popUpTo("aprende") { inclusive = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
 
                 Spacer(modifier = Modifier.weight(1f))
 
@@ -91,7 +121,16 @@ fun MenuDrawer(
                         .padding(24.dp)
                 ) {
                     Button(
-                        onClick = { /* Acción cerrar sesión */ },
+                        onClick = {
+                            coroutineScope.launch {
+                                val localDataSource = AuthLocalDataSource(navController.context)
+                                localDataSource.setLoggedIn(false)
+                            }
+
+                            navController.navigate("inicio") {
+                                popUpTo(0) { inclusive = true }
+                            }
+                        },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF383C)),
                         shape = RoundedCornerShape(24.dp),
                         modifier = Modifier
@@ -99,7 +138,7 @@ fun MenuDrawer(
                             .height(50.dp)
                     ) {
                         Icon(
-                            painter = painterResource(id = R.drawable.ic_logout), // Tu icono de salida
+                            painter = painterResource(id = R.drawable.ic_logout),
                             contentDescription = "Cerrar sesión",
                             tint = Color.White
                         )
