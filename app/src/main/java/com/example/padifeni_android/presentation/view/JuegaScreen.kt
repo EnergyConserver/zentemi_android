@@ -1,10 +1,8 @@
 package com.example.padifeni_android.presentation.view
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,6 +24,7 @@ fun JuegaScreen(
     navController: NavController
 ) {
     var codigoJuego by remember { mutableStateOf("") }
+    var codigoError by remember { mutableStateOf(false) } // Variable de estado para controlar el error
     val isMenuOpen = remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -37,6 +36,7 @@ fun JuegaScreen(
                     .fillMaxSize()
                     .padding(paddingValues)
             ) {
+                // 1. BARRA SUPERIOR
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     color = Color.White,
@@ -84,6 +84,7 @@ fun JuegaScreen(
                     }
                 }
 
+                // 2. CONTENIDO CENTRAL
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -104,7 +105,10 @@ fun JuegaScreen(
 
                     OutlinedTextField(
                         value = codigoJuego,
-                        onValueChange = { codigoJuego = it },
+                        onValueChange = {
+                            codigoJuego = it
+                            if (it.isNotBlank()) codigoError = false // Limpia el error al escribir
+                        },
                         placeholder = {
                             Text(
                                 text = "Ingresa código de juego.",
@@ -112,6 +116,7 @@ fun JuegaScreen(
                                 fontWeight = FontWeight.Medium
                             )
                         },
+                        isError = codigoError,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(60.dp),
@@ -120,17 +125,33 @@ fun JuegaScreen(
                             focusedContainerColor = Color.White,
                             unfocusedContainerColor = Color.White,
                             disabledContainerColor = Color.White,
+                            errorContainerColor = Color.White, // Mantiene el fondo blanco incluso con error
                             focusedBorderColor = Color.Transparent,
-                            unfocusedBorderColor = Color.Transparent
+                            unfocusedBorderColor = Color.Transparent,
+                            errorBorderColor = Color.Red // Contorno rojo al haber error
                         ),
                         singleLine = true
                     )
 
+                    // Texto de aviso en caso de error
+                    if (codigoError) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "El código de juego es obligatorio",
+                            color = Color.Red,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                        )
+                    }
+
                     Spacer(modifier = Modifier.height(20.dp))
 
+                    // Botón Entrar con validación de campo vacío
                     Button(
                         onClick = {
-                            if (codigoJuego.isNotBlank()) {
+                            codigoError = codigoJuego.isBlank()
+                            if (!codigoError) {
                                 navController.navigate("partida_en_curso/$codigoJuego")
                             }
                         },
