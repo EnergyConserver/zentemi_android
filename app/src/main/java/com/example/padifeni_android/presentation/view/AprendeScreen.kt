@@ -43,6 +43,7 @@ import androidx.navigation.NavController
 import com.example.padifeni_android.R
 import com.example.padifeni_android.domain.model.AprendeItem
 import com.example.padifeni_android.presentation.viewmodel.AprendeViewModel
+import com.example.padifeni_android.presentation.viewmodel.ViewType
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,13 +54,16 @@ fun AprendeScreen(
     onFabClick: () -> Unit = {}
 ) {
     val items = viewModel.items.value
+    val categories = viewModel.categories.value
+    val viewType = viewModel.viewType.value
+    val selectedCategories = viewModel.selectedCategories.value
     val isMenuOpen = remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             floatingActionButton = {
                 FloatingActionButton(
-                    onClick = onFabClick,
+                    onClick = { navController.navigate("aprende_filtro") },
                     containerColor = Color(0xFF6B46C1),
                     contentColor = Color.White,
                     shape = CircleShape
@@ -77,98 +81,125 @@ fun AprendeScreen(
                     .fillMaxSize()
                     .padding(paddingValues)
             ) {
+                // Header superior
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     color = Color.White,
                     shadowElevation = 12.dp,
                     shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
                 ) {
-                    Column(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 20.dp)
+                            .padding(20.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(end = 16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(onClick = { isMenuOpen.value = true }) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.sort),
-                                        contentDescription = "Menú",
-                                        tint = Color(0xFF4C18C9)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Aprende",
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFBFA8FF)
-                                )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { isMenuOpen.value = true }) {
+                                Icon(painter = painterResource(id = R.drawable.sort), contentDescription = "Menú", tint = Color(0xFF4C18C9))
                             }
-                            Image(
-                                painter = painterResource(id = R.drawable.ic_logo_name),
-                                contentDescription = "Logo",
-                                modifier = Modifier
-                                    .width(140.dp)
-                                    .height(46.dp),
-                                contentScale = ContentScale.Fit
-                            )
+                            Text(text = "Aprende", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color(0xFFBFA8FF))
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
-
+                        Image(painter = painterResource(id = R.drawable.ic_logo_name), contentDescription = "Logo", modifier = Modifier.width(140.dp).height(46.dp))
                     }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 4.dp)
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.learn_icon),
-                        contentDescription = "Icono Sección",
-                        tint = Color(0xFFBFA8FF),
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Seccion 1",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF9370DB)
-                    )
-                }
-                HorizontalDivider(
-                    color = Color(0xFFBFA8FF).copy(alpha = 0.5f),
-                    thickness = 1.dp,
-                    modifier = Modifier.padding(bottom = 12.dp)
-                )
 
-                Spacer(modifier = Modifier.height(24.dp))
-                // Lista modular gestionada mediante LazyColumn
+                // Determinamos qué categorías vamos a mostrar iterativamente por secciones
+                val activeCategories = if (selectedCategories.contains("todo") || selectedCategories.isEmpty()) {
+                    categories.filter { it.id != "todo" }
+                } else {
+                    categories.filter { selectedCategories.contains(it.id) }
+                }
+
+                // LazyColumn que agrupa y muestra sección por sección con sus tarjetas
                 LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp)
                 ) {
-                    items(items) { item ->
-                        AprendeCard(item = item)
+                    activeCategories.forEach { category ->
+                        val sectionItems = items.filter { it.category == category.id }
+
+                        if (sectionItems.isNotEmpty()) {
+                            // Cabecera de la Sección X / Sección Y
+                            item(key = "header_${category.id}") {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(id = R.drawable.learn_icon),
+                                            contentDescription = null,
+                                            tint = Color(0xFFBFA8FF),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "Sección: ${category.name}",
+                                            fontSize = 18.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color(0xFF9370DB)
+                                        )
+                                    }
+                                    HorizontalDivider(
+                                        color = Color(0xFFBFA8FF).copy(alpha = 0.5f),
+                                        thickness = 1.dp,
+                                        modifier = Modifier.padding(bottom = 8.dp)
+                                    )
+                                }
+                            }
+
+                            // Tarjetas correspondientes a esta sección (en Cuadrícula o Lista)
+                            items(sectionItems, key = { it.id }) { item ->
+                                if (viewType == ViewType.GRID) {
+                                    AprendeCard(item = item)
+                                } else {
+                                    AprendeListItem(item = item)
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
-        if (isMenuOpen.value) {
-            MenuDrawer(
-                currentRoute = "aprende",
-                navController = navController,
-                onDismiss = { isMenuOpen.value = false },
-            )
+    }
+    if (isMenuOpen.value) {
+        MenuDrawer(
+            currentRoute = "aprende",
+            navController = navController,
+            onDismiss = { isMenuOpen.value = false },
+        )
+    }
+}
+
+// Componente para vista en Lista (sin imágenes)
+@Composable
+fun AprendeListItem(item: AprendeItem) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text(text = item.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4C18C9))
+                Text(text = item.subtitle, fontSize = 14.sp, color = Color(0xFFA5A1B3))
+            }
+            IconButton(onClick = { /* Acción de audio */ }) {
+                Icon(painter = painterResource(id = R.drawable.sound), contentDescription = "Audio", tint = Color(0xFF7C3AED))
+            }
         }
     }
 }
