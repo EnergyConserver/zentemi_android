@@ -15,9 +15,11 @@ import com.example.padifeni_android.data.datasource.AuthLocalDataSource
 import com.example.padifeni_android.data.datasource.AuthRemoteDataSource
 import com.example.padifeni_android.data.repository.AprendeRepositoryImpl
 import com.example.padifeni_android.data.repository.AuthRepositoryImpl
+import com.example.padifeni_android.data.repository.PartidaRepositoryImpl
 import com.example.padifeni_android.data.repository.PerfilRepositoryImpl
 import com.example.padifeni_android.data.repository.TiendaRepositoryImpl
 import com.example.padifeni_android.domain.usecase.GetAprendeItemsUseCase
+import com.example.padifeni_android.domain.usecase.GetPartidaDataUseCase
 import com.example.padifeni_android.domain.usecase.GetPerfilDataUseCase
 import com.example.padifeni_android.domain.usecase.GetTiendaDataUseCase
 import com.example.padifeni_android.domain.usecase.VerifyCodeUseCase
@@ -32,6 +34,7 @@ import com.example.padifeni_android.presentation.view.TiendaScreen
 import com.example.padifeni_android.presentation.view.VerifyCodeScreen
 import com.example.padifeni_android.presentation.viewmodel.AprendeViewModel
 import com.example.padifeni_android.presentation.viewmodel.CrearPartidaViewModel
+import com.example.padifeni_android.presentation.viewmodel.PartidaViewModel
 import com.example.padifeni_android.presentation.viewmodel.PerfilViewModel
 import com.example.padifeni_android.presentation.viewmodel.TiendaViewModel
 import com.example.padifeni_android.presentation.viewmodel.VerifyViewModel
@@ -135,9 +138,23 @@ class MainActivity : ComponentActivity() {
                 }
                 composable("partida_en_curso/{pin}") { backStackEntry ->
                     val pin = backStackEntry.arguments?.getString("pin") ?: ""
+
+                    // Inicializamos el ViewModel usando su factory de Clean Architecture
+                    val viewModel: PartidaViewModel = viewModel(
+                        factory = object : ViewModelProvider.Factory {
+                            @Suppress("UNCHECKED_CAST")
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                val repository = PartidaRepositoryImpl()
+                                val useCase = GetPartidaDataUseCase(repository)
+                                return PartidaViewModel(useCase) as T
+                            }
+                        }
+                    )
+
                     PartidaEnCursoScreen(
                         navController = navController,
-                        pinSala = pin
+                        pinSala = pin,
+                        viewModel = viewModel // Pasamos el viewModel inyectado
                     )
                 }
                 composable("tienda") {

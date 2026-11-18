@@ -2,6 +2,7 @@ package com.example.padifeni_android.presentation.view
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,13 +18,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.padifeni_android.R
+import com.example.padifeni_android.presentation.viewmodel.PartidaViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PartidaEnCursoScreen(
     navController: NavController,
-    pinSala: String
+    pinSala: String,
+    viewModel: PartidaViewModel
 ) {
+    val state = viewModel.state.value
+    val feedback = viewModel.feedbackMensaje.value
     val isMenuOpen = remember { mutableStateOf(false) }
 
     Box(
@@ -85,7 +90,6 @@ fun PartidaEnCursoScreen(
                     .fillMaxSize()
                     .padding(horizontal = 24.dp)
             ) {
-                // Elementos superiores y central
                 Column(
                     modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -95,11 +99,11 @@ fun PartidaEnCursoScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.Top
                     ) {
-                        // Tiempo restante
+                        // Tiempo restante dinámico
                         Column {
                             Text(text = "Tiempo restante", fontSize = 12.sp, color = Color.Gray)
                             Text(
-                                text = "20:10",
+                                text = state.tiempoRestante,
                                 fontSize = 32.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFF0D9488)
@@ -111,7 +115,7 @@ fun PartidaEnCursoScreen(
                             horizontalAlignment = Alignment.End,
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            // Tu tarjeta de puntuación
+                            // Tu tarjeta de puntuación dinámica
                             Card(
                                 shape = RoundedCornerShape(16.dp),
                                 colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -137,27 +141,42 @@ fun PartidaEnCursoScreen(
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Column {
                                         Text(text = "Tu", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF4C18C9))
-                                        Text(text = "100 puntos", fontSize = 12.sp, color = Color.Gray)
+                                        Text(text = "${state.tusPuntos} puntos", fontSize = 12.sp, color = Color.Gray)
                                     }
                                 }
                             }
 
-                            // Jugador Puesto 1
-                            PuestoRankingItem(puesto = "1", nombre = "Jhony", puntos = "230 puntos", colorPuesto = Color(0xFF0D9488))
-                            // Jugador Puesto 2
-                            PuestoRankingItem(puesto = "2", nombre = "Lucho", puntos = "189 puntos", colorPuesto = Color(0xFF0D9488))
-                            // Jugador Puesto 3
-                            PuestoRankingItem(puesto = "3", nombre = "kevin", puntos = "129 puntos", colorPuesto = Color(0xFF0D9488))
+                            // Renderizado dinámico del ranking recibido
+                            state.ranking.forEach { player ->
+                                PuestoRankingItem(
+                                    puesto = player.puesto.toString(),
+                                    nombre = player.nombre,
+                                    puntos = "${player.puntos} puntos",
+                                    colorPuesto = Color(0xFF0D9488)
+                                )
+                            }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(32.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
 
-                    // Círculo central con signo de interrogación
+                    // Feedback visual de respuesta
+                    if (feedback != null) {
+                        Text(
+                            text = feedback,
+                            color = Color(0xFF7C3AED),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+
+                    // Círculo central con signo de interrogación (Al presionarlo reproduce el audio del servidor)
                     Box(
                         modifier = Modifier
                             .size(130.dp)
-                            .background(Color(0xFFC4B5FD), CircleShape),
+                            .background(Color(0xFFC4B5FD), CircleShape)
+                            .clickable { viewModel.reproducirAudio() },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -169,67 +188,60 @@ fun PartidaEnCursoScreen(
                     }
                 }
 
-                // 3. TARJETAS INFERIORES Y EL CONEJITO (Fijo abajo)
+                // 3. TARJETAS INFERIORES DINÁMICAS (Opciones de respuesta)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomCenter)
-                        .offset(y = 20.dp), // Sobresale ligeramente hacia abajo
+                        .offset(y = 20.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.Bottom
                 ) {
-                    // Tarjeta con la imagen del conejito a la izquierda
-                    Card(
-                        modifier = Modifier
-                            .width(110.dp)
-                            .height(180.dp)
-                            .offset(x = 15.dp), // Superposición elegante de cartas
-                        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1B4B)),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
-                    ) {
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            Image(
-                                painter = painterResource(id = R.drawable.ic_logo_w), // O la imagen de tu conejito
-                                contentDescription = "Conejito",
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop
-                            )
+                    state.opcionesCartas.forEachIndexed { index, carta ->
+                        val offsetValue = when (index) {
+                            0 -> 15.dp
+                            2 -> (-15).dp
+                            else -> 0.dp
                         }
-                    }
 
-                    // Carta central "Hya"
-                    Card(
-                        modifier = Modifier
-                            .width(120.dp)
-                            .height(190.dp),
-                        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF130F30)),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier.fillMaxSize().padding(12.dp),
-                            contentAlignment = Alignment.Center
+                        Card(
+                            modifier = Modifier
+                                .width(if (index == 0) 110.dp else 120.dp)
+                                .height(if (index == 0) 180.dp else 190.dp)
+                                .offset(x = offsetValue)
+                                .clickable { viewModel.seleccionarCarta(carta.id) },
+                            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = when (index) {
+                                    0 -> Color(0xFF1E1B4B)
+                                    1 -> Color(0xFF130F30)
+                                    else -> Color(0xFF0F0C29)
+                                }
+                            ),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)
                         ) {
-                            Text(text = "Hya", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-
-                    // Carta derecha "Mui"
-                    Card(
-                        modifier = Modifier
-                            .width(120.dp)
-                            .height(190.dp)
-                            .offset(x = (-15).dp), // Superposición elegante
-                        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F0C29)),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier.fillMaxSize().padding(12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(text = "Mui", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (carta.imageRes != null) {
+                                    Image(
+                                        painter = painterResource(id = carta.imageRes!!),
+                                        contentDescription = carta.texto,
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                } else {
+                                    Text(
+                                        text = carta.texto,
+                                        color = Color.White,
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -246,7 +258,7 @@ fun PartidaEnCursoScreen(
     }
 }
 
-// Componente auxiliar reutilizable para los puestos del ranking (1, 2, 3)
+// Componente auxiliar reutilizable para los puestos del ranking
 @Composable
 fun PuestoRankingItem(puesto: String, nombre: String, puntos: String, colorPuesto: Color) {
     Card(
@@ -259,7 +271,6 @@ fun PuestoRankingItem(puesto: String, nombre: String, puntos: String, colorPuest
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Indicador numérico de puesto con su cajita de color
             Box(
                 modifier = Modifier
                     .size(22.dp)
