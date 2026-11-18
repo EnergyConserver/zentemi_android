@@ -48,3 +48,10 @@ Thumbs.db
 *.mov
 *.wmv
 
+
+.gradle/
+.gradle/*
+local.properties
+build/reports/configuration-cache/
+build/reports/configuration-cache/*
+
