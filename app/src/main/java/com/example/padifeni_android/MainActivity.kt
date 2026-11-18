@@ -18,11 +18,12 @@ import com.example.padifeni_android.data.repository.AuthRepositoryImpl
 import com.example.padifeni_android.data.repository.PartidaRepositoryImpl
 import com.example.padifeni_android.data.repository.PerfilRepositoryImpl
 import com.example.padifeni_android.data.repository.TiendaRepositoryImpl
-import com.example.padifeni_android.domain.usecase.GetAprendeItemsUseCase
+import com.example.padifeni_android.domain.usecase.GetAprendeFilterDataUseCase // Asegúrate de importar tu UseCase actualizado
 import com.example.padifeni_android.domain.usecase.GetPartidaDataUseCase
 import com.example.padifeni_android.domain.usecase.GetPerfilDataUseCase
 import com.example.padifeni_android.domain.usecase.GetTiendaDataUseCase
 import com.example.padifeni_android.domain.usecase.VerifyCodeUseCase
+import com.example.padifeni_android.presentation.view.AprendeFiltroScreen
 import com.example.padifeni_android.presentation.view.AprendeScreen
 import com.example.padifeni_android.presentation.view.CrearCuentaScreen
 import com.example.padifeni_android.presentation.view.IniciarSesionScreen
@@ -55,6 +56,18 @@ class MainActivity : ComponentActivity() {
         setContent {
             val navController = rememberNavController()
             val coroutineScope = rememberCoroutineScope()
+
+            val aprendeViewModel: AprendeViewModel = viewModel(
+                factory = object : ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                        val repository = AprendeRepositoryImpl()
+                        val useCase = GetAprendeFilterDataUseCase(repository)
+                        return AprendeViewModel(useCase) as T
+                    }
+                }
+            )
+
             NavHost(
                 navController = navController,
                 startDestination = startScreen
@@ -79,23 +92,17 @@ class MainActivity : ComponentActivity() {
                     )
                 }
                 composable("aprende") {
-                    // Inicializamos manualmente las dependencias de Clean Architecture por ahora
-                    val viewModel: AprendeViewModel = viewModel(
-                        factory = object : ViewModelProvider.Factory {
-                            @Suppress("UNCHECKED_CAST")
-                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                                val repository = AprendeRepositoryImpl()
-                                val useCase = GetAprendeItemsUseCase(repository)
-                                return AprendeViewModel(useCase) as T
-                            }
-                        }
-                    )
-
                     AprendeScreen(
                         navController = navController,
-                        viewModel = viewModel,
+                        viewModel = aprendeViewModel,
                         onMenuClick = { /* Acción para abrir tu menú lateral si lo tienes */ },
-                        onFabClick = { /* Acción para el botón flotante */ }
+                        onFabClick = { navController.navigate("aprende_filtro") }
+                    )
+                }
+                composable("aprende_filtro") {
+                    AprendeFiltroScreen(
+                        viewModel = aprendeViewModel,
+                        navController = navController
                     )
                 }
                 composable("verificacion_codigo/{correo}") { backStackEntry ->
@@ -140,7 +147,6 @@ class MainActivity : ComponentActivity() {
                 composable("partida_en_curso/{pin}") { backStackEntry ->
                     val pin = backStackEntry.arguments?.getString("pin") ?: ""
 
-                    // Inicializamos el ViewModel usando su factory de Clean Architecture
                     val viewModel: PartidaViewModel = viewModel(
                         factory = object : ViewModelProvider.Factory {
                             @Suppress("UNCHECKED_CAST")
@@ -155,7 +161,7 @@ class MainActivity : ComponentActivity() {
                     PartidaEnCursoScreen(
                         navController = navController,
                         pinSala = pin,
-                        viewModel = viewModel // Pasamos el viewModel inyectado
+                        viewModel = viewModel
                     )
                 }
                 composable("tienda") {
