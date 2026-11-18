@@ -25,7 +25,6 @@ import com.example.padifeni_android.domain.usecase.GetTiendaDataUseCase
 import com.example.padifeni_android.domain.usecase.VerifyCodeUseCase
 import com.example.padifeni_android.presentation.view.AprendeScreen
 import com.example.padifeni_android.presentation.view.CrearCuentaScreen
-import com.example.padifeni_android.presentation.view.CrearPartidaScreen
 import com.example.padifeni_android.presentation.view.IniciarSesionScreen
 import com.example.padifeni_android.presentation.view.JuegaScreen
 import com.example.padifeni_android.presentation.view.PartidaEnCursoScreen
@@ -127,14 +126,16 @@ class MainActivity : ComponentActivity() {
                     )
                 }
                 composable("juega") {
-                    JuegaScreen(navController = navController)
-                }
-                composable("crear_partida") {
-                    val viewModel: CrearPartidaViewModel = viewModel()
-                    CrearPartidaScreen(
-                        navController = navController,
-                        viewModel = viewModel
+                    val viewModel: CrearPartidaViewModel = viewModel(
+                        factory = object : ViewModelProvider.Factory {
+                            @Suppress("UNCHECKED_CAST")
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                val repository = PartidaRepositoryImpl()
+                                return CrearPartidaViewModel(repository) as T
+                            }
+                        }
                     )
+                    JuegaScreen(navController = navController, viewModel = viewModel)
                 }
                 composable("partida_en_curso/{pin}") { backStackEntry ->
                     val pin = backStackEntry.arguments?.getString("pin") ?: ""
