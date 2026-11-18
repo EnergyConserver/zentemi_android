@@ -1,12 +1,11 @@
 package com.example.padifeni_android.domain.model
 
 data class CriteriosPartida(
-    val partidaPredeterminada: Boolean = true,
-    val jugadoresMaximos: Int = 4,
-    val categoria: String = "General",
-    val dificultad: String = "Media",
-    val duracionPorRonda: Int = 30, // en segundos
-    val permitirPistas: Boolean = true,
-    val esPrivada: Boolean = false,
-    val cantidadRondas: Int = 5
+    val dificultad: String = "",
+    val categoriasSeleccionadas: List<String> = emptyList()
+)
+
+data class OpcionesCreacionPartida(
+    val dificultades: List<String> = emptyList(),
+    val categorias: List<String> = emptyList()
 )

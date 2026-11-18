@@ -1,8 +1,9 @@
 package com.example.padifeni_android.presentation.view
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -12,31 +13,41 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.padifeni_android.R
+import com.example.padifeni_android.presentation.viewmodel.CrearPartidaViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JuegaScreen(
-    navController: NavController
+    navController: NavController,
+    viewModel: CrearPartidaViewModel
 ) {
+    val criterios = viewModel.criterios.value
+    val opcionesBackend = viewModel.opcionesBackend.value
+    val isLoading = viewModel.isLoading.value
+    val errorSecciones = viewModel.errorSecciones.value
+
     var codigoJuego by remember { mutableStateOf("") }
-    var codigoError by remember { mutableStateOf(false) } // Variable de estado para controlar el error
+    var codigoError by remember { mutableStateOf(false) }
     val isMenuOpen = remember { mutableStateOf(false) }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF8F6FC))
+    ) {
         Scaffold(
-            containerColor = Color(0xFF6A29FF)
+            containerColor = Color(0xFFF8F6FC)
         ) { paddingValues ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
             ) {
-                // 1. BARRA SUPERIOR
+                // 1. BARRA SUPERIOR FIJA
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     color = Color.White,
@@ -68,7 +79,7 @@ fun JuegaScreen(
                                     text = "Juega",
                                     fontSize = 22.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFBFA8FF)
+                                    color = Color(0xFF4C18C9)
                                 )
                             }
                             Image(
@@ -80,116 +91,244 @@ fun JuegaScreen(
                                 contentScale = ContentScale.Fit
                             )
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
                     }
                 }
 
-                // 2. CONTENIDO CENTRAL
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_logo_w),
-                        contentDescription = "Logo Zentemi",
+                if (isLoading) {
+                    Box(
                         modifier = Modifier
-                            .width(260.dp)
-                            .height(130.dp),
-                        contentScale = ContentScale.Fit
-                    )
-
-                    Spacer(modifier = Modifier.height(50.dp))
-
-                    OutlinedTextField(
-                        value = codigoJuego,
-                        onValueChange = {
-                            codigoJuego = it
-                            if (it.isNotBlank()) codigoError = false // Limpia el error al escribir
-                        },
-                        placeholder = {
-                            Text(
-                                text = "Ingresa código de juego.",
-                                color = Color(0xFF9370DB),
-                                fontWeight = FontWeight.Medium
-                            )
-                        },
-                        isError = codigoError,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(60.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Color.White,
-                            unfocusedContainerColor = Color.White,
-                            disabledContainerColor = Color.White,
-                            errorContainerColor = Color.White, // Mantiene el fondo blanco incluso con error
-                            focusedBorderColor = Color.Transparent,
-                            unfocusedBorderColor = Color.Transparent,
-                            errorBorderColor = Color.Red // Contorno rojo al haber error
-                        ),
-                        singleLine = true
-                    )
-
-                    // Texto de aviso en caso de error
-                    if (codigoError) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "El código de juego es obligatorio",
-                            color = Color.Red,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.align(Alignment.CenterHorizontally)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    // Botón Entrar con validación de campo vacío
-                    Button(
-                        onClick = {
-                            codigoError = codigoJuego.isBlank()
-                            if (!codigoError) {
-                                navController.navigate("partida_en_curso/$codigoJuego")
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(55.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.Black),
-                        shape = RoundedCornerShape(16.dp)
+                            .fillMaxSize()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = "Entrar",
-                            color = Color.White,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        CircularProgressIndicator(color = Color(0xFF7C3AED))
                     }
-
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    Text(
-                        text = "Crear tu propio pin de juego.",
-                        color = Color.White.copy(alpha = 0.8f),
-                        fontSize = 13.sp,
-                        textDecoration = TextDecoration.Underline,
-                        modifier = Modifier.clickable {
-                            navController.navigate("crear_partida")
+                } else {
+                    // 2. CONTENIDO SCROLLABLE (Crear Partida + Unirse a Partida)
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        item {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Crear partida",
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF4C18C9)
+                            )
                         }
-                    )
+
+                        // SECCIÓN: DIFICULTAD (Selección única)
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = "Dificultad",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF4C18C9)
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    opcionesBackend.dificultades.forEach { nivel ->
+                                        val seleccionada = criterios.dificultad == nivel
+                                        FilterChip(
+                                            selected = seleccionada,
+                                            onClick = { viewModel.actualizarDificultad(nivel) },
+                                            label = { Text(text = nivel) },
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = Color(0xFF7C3AED),
+                                                selectedLabelColor = Color.White,
+                                                containerColor = Color.White,
+                                                labelColor = Color(0xFF4C18C9)
+                                            ),
+                                            shape = RoundedCornerShape(20.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // SECCIÓN: SECCIONES / CATEGORÍAS (Selección Múltiple)
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Secciones (Selecciona al menos 1)",
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF4C18C9)
+                                    )
+                                }
+
+                                val filas = opcionesBackend.categorias.chunked(4)
+                                filas.forEach { fila ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        fila.forEach { categoria ->
+                                            // Verifica si esta categoría está contenida en la lista seleccionada
+                                            val seleccionada = criterios.categoriasSeleccionadas.contains(categoria)
+                                            FilterChip(
+                                                selected = seleccionada,
+                                                onClick = { viewModel.toggleCategoria(categoria) },
+                                                label = { Text(text = categoria, fontSize = 12.sp) },
+                                                colors = FilterChipDefaults.filterChipColors(
+                                                    selectedContainerColor = Color(0xFF7C3AED),
+                                                    selectedLabelColor = Color.White,
+                                                    containerColor = Color.White,
+                                                    labelColor = Color(0xFF4C18C9)
+                                                ),
+                                                shape = RoundedCornerShape(20.dp),
+                                                modifier = Modifier.weight(1f, fill = false)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // Mensaje de error si intenta crear partida sin seleccionar ninguna sección
+                                if (errorSecciones) {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "Debes seleccionar al menos una sección para continuar.",
+                                        color = Color.Red,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
+
+                        // BOTÓN CREAR PARTIDA
+                        item {
+                            Button(
+                                onClick = {
+                                    viewModel.crearPartidaEnBackend { pinSala ->
+                                        navController.navigate("partida_en_curso/$pinSala")
+                                    }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(55.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED)),
+                                shape = RoundedCornerShape(16.dp)
+                            ) {
+                                Text(
+                                    text = "Crear partida",
+                                    color = Color.White,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        // DIVISOR
+                        item {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                HorizontalDivider(modifier = Modifier.weight(1f), color = Color(0xFFDCD6EE))
+                                Text(
+                                    text = " o ",
+                                    modifier = Modifier.padding(horizontal = 8.dp),
+                                    color = Color.Gray,
+                                    fontSize = 12.sp
+                                )
+                                HorizontalDivider(modifier = Modifier.weight(1f), color = Color(0xFFDCD6EE))
+                            }
+                        }
+
+                        // SECCIÓN: UNIRSE A UNA PARTIDA
+                        item {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.padding(bottom = 32.dp)
+                            ) {
+                                Text(
+                                    text = "Unirse a una partida",
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF4C18C9)
+                                )
+
+                                OutlinedTextField(
+                                    value = codigoJuego,
+                                    onValueChange = {
+                                        codigoJuego = it
+                                        if (it.isNotBlank()) codigoError = false
+                                    },
+                                    placeholder = {
+                                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = "ABC123",
+                                                color = Color(0xFF9370DB).copy(alpha = 0.6f),
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 18.sp
+                                            )
+                                        }
+                                    },
+                                    isError = codigoError,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(60.dp),
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedContainerColor = Color.White,
+                                        unfocusedContainerColor = Color.White,
+                                        disabledContainerColor = Color.White,
+                                        errorContainerColor = Color.White,
+                                        focusedBorderColor = Color.Transparent,
+                                        unfocusedBorderColor = Color.Transparent,
+                                        errorBorderColor = Color.Red
+                                    )
+                                )
+
+                                Button(
+                                    onClick = {
+                                        codigoError = codigoJuego.isBlank()
+                                        if (!codigoError) {
+                                            navController.navigate("partida_en_curso/$codigoJuego")
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(55.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB4A5EE)),
+                                    shape = RoundedCornerShape(16.dp)
+                                ) {
+                                    Text(
+                                        text = "Unirme",
+                                        color = Color.White,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
 
-        if (isMenuOpen.value) {
-            MenuDrawer(
-                currentRoute = "juega",
-                navController = navController,
-                onDismiss = { isMenuOpen.value = false }
-            )
-        }
+    if (isMenuOpen.value) {
+        MenuDrawer(
+            currentRoute = "juega",
+            navController = navController,
+            onDismiss = { isMenuOpen.value = false }
+        )
     }
 }
