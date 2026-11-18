@@ -13,6 +13,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.example.padifeni_android.data.datasource.AuthLocalDataSource
 import com.example.padifeni_android.data.datasource.AuthRemoteDataSource
+import com.example.padifeni_android.data.remote.RetrofitClient
 import com.example.padifeni_android.data.repository.AprendeRepositoryImpl
 import com.example.padifeni_android.data.repository.AuthRepositoryImpl
 import com.example.padifeni_android.data.repository.PartidaRepositoryImpl
@@ -34,6 +35,7 @@ import com.example.padifeni_android.presentation.view.TiendaScreen
 import com.example.padifeni_android.presentation.view.VerifyCodeScreen
 import com.example.padifeni_android.presentation.viewmodel.AprendeViewModel
 import com.example.padifeni_android.presentation.viewmodel.CrearPartidaViewModel
+import com.example.padifeni_android.presentation.viewmodel.LoginViewModel
 import com.example.padifeni_android.presentation.viewmodel.PartidaViewModel
 import com.example.padifeni_android.presentation.viewmodel.PerfilViewModel
 import com.example.padifeni_android.presentation.viewmodel.TiendaViewModel
@@ -73,13 +75,37 @@ class MainActivity : ComponentActivity() {
                 startDestination = startScreen
             ) {
                 composable("inicio") {
+                    val localDataSource = AuthLocalDataSource(applicationContext)
+
+                    val viewModel: LoginViewModel = viewModel(
+                        factory = object : ViewModelProvider.Factory {
+                            @Suppress("UNCHECKED_CAST")
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                // Creamos una variable o referencia para mantener el token en memoria temporalmente
+                                var cachedToken: String? = null
+
+                                val apiService = RetrofitClient.create {
+                                    cachedToken // El interceptor consultará esto cada vez que Retrofit haga una petición
+                                }
+
+                                return LoginViewModel(
+                                    apiService = apiService,
+                                    saveTokenLocally = { token ->
+                                        cachedToken = token // Guardamos en memoria para Retrofit
+                                        localDataSource.setLoggedIn(true) // Guardamos el estado persistente
+                                    }
+                                ) as T
+                            }
+                        }
+                    )
+
                     IniciarSesionScreen(
+                        viewModel = viewModel,
                         onCrearCuentaClick = { navController.navigate("crear_cuenta") },
                         onLoginSuccess = {
-                            coroutineScope.launch {
-                                localDataSource.setLoggedIn(true)
+                            navController.navigate("aprende") {
+                                popUpTo("inicio") { inclusive = true }
                             }
-                            navController.navigate("aprende") { popUpTo("inicio") {inclusive = true} }
                         }
                     )
                 }
