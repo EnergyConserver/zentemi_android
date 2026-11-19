@@ -36,9 +36,11 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.padifeni_android.R
+import com.example.padifeni_android.presentation.viewmodel.LoginViewModel
 
 @Composable
 fun IniciarSesionScreen(
+    viewModel: LoginViewModel,
     onCrearCuentaClick: () -> Unit,
     onLoginSuccess:() -> Unit
 ) {
@@ -51,7 +53,8 @@ fun IniciarSesionScreen(
 
     var correoFormatoError by remember { mutableStateOf(false) }
 
-    var isLoading by remember { mutableStateOf(false) }
+    val isLoading = viewModel.isLoading.value
+    val errorMessage = viewModel.errorMessage.value
 
     Column(
         modifier = Modifier
@@ -78,6 +81,16 @@ fun IniciarSesionScreen(
         )
 
         Spacer(modifier = Modifier.height(48.dp))
+
+        if (errorMessage != null) {
+            Text(
+                text = errorMessage,
+                color = Color.Red,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(bottom = 12.dp)
+            )
+        }
 
         // Campo Correo
         Text(
@@ -196,15 +209,15 @@ fun IniciarSesionScreen(
 
         Spacer(modifier = Modifier.height(40.dp))
 
-        // Boton Crear cuenta
         Button(
             onClick = {
                 correoError = correo.isBlank()
                 passwordError = password.isBlank()
                 correoFormatoError = correo.isNotBlank() && !android.util.Patterns.EMAIL_ADDRESS.matcher(correo).matches()
                 if (!correoError && !correoFormatoError && !passwordError) {
-                    isLoading = true
-                    onLoginSuccess()
+                    viewModel.login(correo, password) {
+                        onLoginSuccess()
+                    }
                 }
             },
             enabled = !isLoading,

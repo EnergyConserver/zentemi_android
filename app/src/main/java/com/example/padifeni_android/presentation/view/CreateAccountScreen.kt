@@ -4,13 +4,17 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -25,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -37,9 +40,11 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.padifeni_android.R
+import com.example.padifeni_android.presentation.viewmodel.RegisterViewModel
 
 @Composable
 fun CrearCuentaScreen(
+    viewModel: RegisterViewModel,
     onIniciarSesionClick: () -> Unit,
     onRegistroSuccess: (String) -> Unit
 ) {
@@ -51,14 +56,23 @@ fun CrearCuentaScreen(
     var nombreError by remember { mutableStateOf(false) }
     var correoError by remember { mutableStateOf(false) }
     var passwordError by remember { mutableStateOf(false) }
-
     var correoFormatoError by remember { mutableStateOf(false) }
 
-    var isLoading by remember { mutableStateOf(false) }
+    val isLoading = viewModel.isLoading.value
+    val errorMessage = viewModel.errorMessage.value
+
+    // Validaciones reactivas de contraseña
+    val hasMinLength = password.length >= 8
+    val hasUpperCase = password.any { it.isUpperCase() }
+    val hasLowerCase = password.any { it.isLowerCase() }
+    val hasDigit = password.any { it.isDigit() }
+    val hasSymbol = password.any { !it.isLetterOrDigit() }
+    val isPasswordValid = hasMinLength && hasUpperCase && hasLowerCase && hasDigit && hasSymbol
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -80,7 +94,17 @@ fun CrearCuentaScreen(
             color = Color(0xFF4C18C9)
         )
 
-        Spacer(modifier = Modifier.height(48.dp))
+        Spacer(modifier = Modifier.height(32.dp))
+
+        if (errorMessage != null) {
+            Text(
+                text = errorMessage,
+                color = Color.Red,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(bottom = 12.dp)
+            )
+        }
 
         // Campo Nombre
         Text(
@@ -92,13 +116,18 @@ fun CrearCuentaScreen(
         Spacer(modifier = Modifier.height(4.dp))
         OutlinedTextField(
             value = nombre,
-            onValueChange = { nombre = it },
+            onValueChange = {
+                nombre = it
+                nombreError = false
+            },
             placeholder = {
                 Text(
                     text = "John Doe",
-                    color= Color(0xFFE0DAF0)
-                )},
+                    color = Color(0xFFE0DAF0)
+                )
+            },
             isError = nombreError,
+            singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp)
         )
@@ -107,11 +136,12 @@ fun CrearCuentaScreen(
             Text(
                 text = "El nombre es obligatorio",
                 color = Color.Red,
-                fontSize = 12.sp
+                fontSize = 12.sp,
+                modifier = Modifier.align(Alignment.Start)
             )
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
         // Campo Correo
         Text(
@@ -123,13 +153,19 @@ fun CrearCuentaScreen(
         Spacer(modifier = Modifier.height(4.dp))
         OutlinedTextField(
             value = correo,
-            onValueChange = { correo = it },
+            onValueChange = {
+                correo = it
+                correoError = false
+                correoFormatoError = false
+            },
             placeholder = {
                 Text(
                     text = "johndoe@example.com",
-                    color= Color(0xFFE0DAF0)
-                )},
+                    color = Color(0xFFE0DAF0)
+                )
+            },
             isError = correoError || correoFormatoError,
+            singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp)
         )
@@ -138,17 +174,20 @@ fun CrearCuentaScreen(
             Text(
                 text = "El correo es obligatorio",
                 color = Color.Red,
-                fontSize = 12.sp
+                fontSize = 12.sp,
+                modifier = Modifier.align(Alignment.Start)
             )
         } else if (correoFormatoError) {
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = "Ingresa un correo válido",
                 color = Color.Red,
-                fontSize = 12.sp
+                fontSize = 12.sp,
+                modifier = Modifier.align(Alignment.Start)
             )
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
         // Campo Contraseña
         Text(
@@ -160,29 +199,31 @@ fun CrearCuentaScreen(
         Spacer(modifier = Modifier.height(4.dp))
         OutlinedTextField(
             value = password,
-            onValueChange = { password = it },
+            onValueChange = {
+                password = it
+                passwordError = false
+            },
             placeholder = {
                 Text(
                     text = "********",
-                    color= Color(0xFFE0DAF0)
-                )},
+                    color = Color(0xFFE0DAF0)
+                )
+            },
             visualTransformation = if (passwordVisible) {
                 VisualTransformation.None
             } else {
                 PasswordVisualTransformation()
             },
             trailingIcon = {
-                IconButton (
-                    onClick = {
-                        passwordVisible = !passwordVisible
-                    }
-                ) {
+                IconButton(onClick = { passwordVisible = !passwordVisible }) {
                     Icon(
-                        painterResource(id = if (passwordVisible) {
-                            R.drawable.visibility_off
-                        } else {
-                            R.drawable.visibility_on
-                        }),
+                        painterResource(
+                            id = if (passwordVisible) {
+                                R.drawable.visibility_off
+                            } else {
+                                R.drawable.visibility_on
+                            }
+                        ),
                         contentDescription = if (passwordVisible) {
                             "Ocultar contraseña"
                         } else {
@@ -192,19 +233,34 @@ fun CrearCuentaScreen(
                 }
             },
             isError = passwordError,
+            singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp)
         )
-        if (passwordError) {
+        if (passwordError && password.isBlank()) {
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = "La contraseña es obligatoria",
                 color = Color.Red,
-                fontSize = 12.sp
+                fontSize = 12.sp,
+                modifier = Modifier.align(Alignment.Start)
             )
         }
 
+        // Requisitos dinámicos de la contraseña
         Spacer(modifier = Modifier.height(10.dp))
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            PasswordRequirementRow(text = "Mínimo 8 caracteres", met = hasMinLength)
+            PasswordRequirementRow(text = "Al menos 1 mayúscula", met = hasUpperCase)
+            PasswordRequirementRow(text = "Al menos 1 minúscula", met = hasLowerCase)
+            PasswordRequirementRow(text = "Al menos 1 dígito", met = hasDigit)
+            PasswordRequirementRow(text = "Al menos 1 símbolo", met = hasSymbol)
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
 
         Text(
             text = buildAnnotatedString {
@@ -228,18 +284,26 @@ fun CrearCuentaScreen(
                 }
         )
 
-        Spacer(modifier = Modifier.height(40.dp))
+        Spacer(modifier = Modifier.height(32.dp))
 
         // Boton Crear cuenta
         Button(
             onClick = {
                 nombreError = nombre.isBlank()
                 correoError = correo.isBlank()
-                passwordError = password.isBlank()
-                correoFormatoError = correo.isNotBlank() && !android.util.Patterns.EMAIL_ADDRESS.matcher(correo).matches()
+                correoFormatoError = correo.isNotBlank() &&
+                        !android.util.Patterns.EMAIL_ADDRESS.matcher(correo).matches()
+                passwordError = !isPasswordValid
+
                 if (!nombreError && !correoError && !correoFormatoError && !passwordError) {
-                    isLoading = true
-                    onRegistroSuccess(correo)
+                    viewModel.register(
+                        nombre = nombre,
+                        correo = correo,
+                        password = password,
+                        onSuccess = { correoRegistrado ->
+                            onRegistroSuccess(correoRegistrado)
+                        }
+                    )
                 }
             },
             enabled = !isLoading,
@@ -255,5 +319,32 @@ fun CrearCuentaScreen(
                 fontSize = 16.sp
             )
         }
+    }
+}
+
+@Composable
+private fun PasswordRequirementRow(
+    text: String,
+    met: Boolean
+) {
+    val color = if (met) Color(0xFF16A34A) else Color(0xFFA5A1B3)
+    val indicator = if (met) "✓" else "•"
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = indicator,
+            color = color,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = text,
+            color = color,
+            fontSize = 12.sp,
+            fontWeight = if (met) FontWeight.Medium else FontWeight.Normal
+        )
     }
 }
