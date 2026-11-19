@@ -10,7 +10,7 @@ import kotlin.jvm.java
 object RetrofitClient {
     // Si usas el emulador de Android para conectar con tu PC local, usa 10.0.2.2:8080
     // Si usas despliegue en Render, cambia esto por tu URL pública de producción
-    private const val BASE_URL = "http://api.padifeni.app"
+    private const val BASE_URL = "https://api.padifeni.app/"
 
     fun create(getToken: () -> String?): ZentemiApiService {
         val logging = HttpLoggingInterceptor().apply {
