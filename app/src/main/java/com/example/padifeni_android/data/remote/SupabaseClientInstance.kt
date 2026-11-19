@@ -7,7 +7,7 @@ import io.github.jan.supabase.postgrest.Postgrest
 object SupabaseClientInstance {
     val client = createSupabaseClient(
         supabaseUrl = "https://idlysrekgzneyusyxxwy.supabase.co",
-        supabaseKey = "sb_publishable_k4aSso4MqwZzYiyt_uXN-w_q1dGdaUq"
+        supabaseKey = "REDACTED_SUPABASE_SECRET"
     ) {
         install(Postgrest)
         install(Auth)

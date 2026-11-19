@@ -36,6 +36,7 @@ import com.example.padifeni_android.presentation.viewmodel.CrearPartidaViewModel
 import com.example.padifeni_android.presentation.viewmodel.LoginViewModel
 import com.example.padifeni_android.presentation.viewmodel.PartidaViewModel
 import com.example.padifeni_android.presentation.viewmodel.PerfilViewModel
+import com.example.padifeni_android.presentation.viewmodel.RegisterViewModel
 import com.example.padifeni_android.presentation.viewmodel.TiendaViewModel
 import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.flow.first
@@ -99,9 +100,25 @@ class MainActivity : ComponentActivity() {
                     )
                 }
                 composable("crear_cuenta") {
+                    val localDataSource = AuthLocalDataSource(applicationContext)
+
+                    val viewModel: RegisterViewModel = viewModel(
+                        factory = object : ViewModelProvider.Factory {
+                            @Suppress("UNCHECKED_CAST")
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                return RegisterViewModel(
+                                    saveSessionLocally = { _ ->
+                                        localDataSource.setLoggedIn(true)
+                                    }
+                                ) as T
+                            }
+                        }
+                    )
+
                     CrearCuentaScreen(
+                        viewModel = viewModel,
                         onIniciarSesionClick = { navController.popBackStack() },
-                        onRegistroSuccess = { correoIngresado ->
+                        onRegistroSuccess = { _ ->
                             navController.navigate("aprende") {
                                 popUpTo("inicio") { inclusive = true }
                             }
