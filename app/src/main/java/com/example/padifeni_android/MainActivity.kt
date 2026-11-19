@@ -14,6 +14,8 @@ import androidx.navigation.compose.composable
 import com.example.padifeni_android.data.datasource.AuthLocalDataSource
 import com.example.padifeni_android.data.datasource.AuthRemoteDataSource
 import com.example.padifeni_android.data.remote.RetrofitClient
+import com.example.padifeni_android.data.remote.SessionManager
+import com.example.padifeni_android.data.remote.SupabaseClientInstance
 import com.example.padifeni_android.data.repository.AprendeRepositoryImpl
 import com.example.padifeni_android.data.repository.AuthRepositoryImpl
 import com.example.padifeni_android.data.repository.PartidaRepositoryImpl
@@ -40,6 +42,7 @@ import com.example.padifeni_android.presentation.viewmodel.PartidaViewModel
 import com.example.padifeni_android.presentation.viewmodel.PerfilViewModel
 import com.example.padifeni_android.presentation.viewmodel.TiendaViewModel
 import com.example.padifeni_android.presentation.viewmodel.VerifyViewModel
+import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -81,18 +84,9 @@ class MainActivity : ComponentActivity() {
                         factory = object : ViewModelProvider.Factory {
                             @Suppress("UNCHECKED_CAST")
                             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                                // Creamos una variable o referencia para mantener el token en memoria temporalmente
-                                var cachedToken: String? = null
-
-                                val apiService = RetrofitClient.create {
-                                    cachedToken // El interceptor consultará esto cada vez que Retrofit haga una petición
-                                }
-
                                 return LoginViewModel(
-                                    apiService = apiService,
                                     saveTokenLocally = { token ->
-                                        cachedToken = token // Guardamos en memoria para Retrofit
-                                        localDataSource.setLoggedIn(true) // Guardamos el estado persistente
+                                        localDataSource.setLoggedIn(true)
                                     }
                                 ) as T
                             }
@@ -208,11 +202,14 @@ class MainActivity : ComponentActivity() {
                     )
                 }
                 composable("perfil") {
+                    val localDataSource = AuthLocalDataSource(applicationContext)
+
                     val viewModel: PerfilViewModel = viewModel(
                         factory = object : ViewModelProvider.Factory {
                             @Suppress("UNCHECKED_CAST")
                             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                                val repository = PerfilRepositoryImpl()
+                                // Usamos el cliente global de Retrofit directamente sin lambdas complejas
+                                val repository = PerfilRepositoryImpl(RetrofitClient.apiService)
                                 val useCase = GetPerfilDataUseCase(repository)
                                 return PerfilViewModel(useCase) as T
                             }
@@ -221,7 +218,19 @@ class MainActivity : ComponentActivity() {
 
                     PerfilScreen(
                         viewModel = viewModel,
-                        navController = navController
+                        navController = navController,
+                        onCerrarSesionClick = {
+                            kotlinx.coroutines.runBlocking {
+                                try {
+                                    SupabaseClientInstance.client.auth.signOut()
+                                } catch (e: Exception) {}
+                                SessionManager.setToken(null) // Limpiamos el token global
+                                localDataSource.setLoggedIn(false)
+                            }
+                            navController.navigate("inicio") {
+                                popUpTo(0) { inclusive = true }
+                            }
+                        }
                     )
                 }
             }

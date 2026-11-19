@@ -4,15 +4,15 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.padifeni_android.data.remote.RetrofitClient
+import com.example.padifeni_android.data.remote.SessionManager
 import com.example.padifeni_android.data.remote.SupabaseClientInstance
-import com.example.padifeni_android.data.remote.ZentemiApiService
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 
 class LoginViewModel(
-    private val apiService: ZentemiApiService,
     private val saveTokenLocally: suspend (String) -> Unit
 ) : ViewModel() {
 
@@ -38,8 +38,14 @@ class LoginViewModel(
                 val session = SupabaseClientInstance.client.auth.currentSessionOrNull()
                 val realToken = session?.accessToken ?: throw Exception("No se pudo obtener la sesión")
 
+                // 3. Asignamos el token al SessionManager global de Retrofit
+                SessionManager.setToken(realToken)
+
+                // 4. Llamamos al backend de Go usando la instancia global
+                RetrofitClient.apiService.bootstrapAccount()
+
+                // 5. Guardamos localmente y avanzamos
                 saveTokenLocally(realToken)
-                apiService.bootstrapAccount()
                 _isLoading.value = false
                 onSuccess()
 

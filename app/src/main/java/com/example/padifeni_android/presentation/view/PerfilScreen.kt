@@ -22,7 +22,8 @@ import com.example.padifeni_android.presentation.viewmodel.PerfilViewModel
 @Composable
 fun PerfilScreen(
     viewModel: PerfilViewModel,
-    navController: NavController
+    navController: NavController,
+    onCerrarSesionClick: () -> Unit = {}
 ) {
     val perfil = viewModel.perfil.value
     val isMenuOpen = remember { mutableStateOf(false) }
@@ -38,7 +39,8 @@ fun PerfilScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(paddingValues)
+                    .padding(paddingValues),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 // Barra superior unificada
                 Surface(
@@ -67,15 +69,15 @@ fun PerfilScreen(
                                 text = "Mi Perfil",
                                 fontSize = 22.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFFBFA8FF)
+                                color = Color(0xFF4C18C9)
                             )
                         }
                         androidx.compose.foundation.Image(
                             painter = painterResource(id = R.drawable.ic_logo_name),
                             contentDescription = "Logo",
                             modifier = Modifier
-                                .width(130.dp)
-                                .height(40.dp),
+                                .width(110.dp)
+                                .height(35.dp),
                             contentScale = ContentScale.Fit
                         )
                     }
@@ -83,149 +85,161 @@ fun PerfilScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // Contenido dinámico del perfil
                 if (perfil != null) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                    // Tarjeta Principal del Usuario
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(24.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 28.dp, horizontal = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(90.dp)
+                                    .background(Color(0xFFEDE9FE), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_profile),
+                                    contentDescription = "Avatar",
+                                    tint = Color(0xFF4C18C9),
+                                    modifier = Modifier.size(50.dp)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            Text(
+                                text = perfil.nombre,
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF4C18C9)
+                            )
+
+                            Spacer(modifier = Modifier.height(4.dp))
+
+                            Text(
+                                text = "Miembro desde ${perfil.miembroDesde}",
+                                fontSize = 13.sp,
+                                color = Color(0xFFA5A1B3),
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Fila de Estadísticas (Puntaje Total y Monedas)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         Card(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(24.dp),
                             colors = CardDefaults.cardColors(containerColor = Color.White),
                             elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
                         ) {
                             Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 32.dp, horizontal = 24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                                modifier = Modifier.padding(20.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(110.dp)
-                                        .background(Color(0xFF7C3AED), CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.ic_profile),
-                                        contentDescription = "Avatar de Usuario",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(64.dp)
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.height(20.dp))
-
                                 Text(
-                                    text = perfil.nombre,
-                                    fontSize = 22.sp,
+                                    text = perfil.puntajeTotal,
+                                    fontSize = 24.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFF4C18C9)
                                 )
-
-                                Spacer(modifier = Modifier.height(24.dp))
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceAround
-                                ) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(
-                                            text = "Ubicación",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF4C18C9)
-                                        )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(
-                                                painter = painterResource(id = R.drawable.ic_star),
-                                                contentDescription = "Ubicación",
-                                                tint = Color(0xFF7C3AED),
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text(
-                                                text = perfil.ubicacion,
-                                                fontSize = 14.sp,
-                                                color = Color(0xFF7C3AED),
-                                                fontWeight = FontWeight.Medium
-                                            )
-                                        }
-                                    }
-
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(
-                                            text = "Puntaje Total",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF4C18C9)
-                                        )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(
-                                                painter = painterResource(id = R.drawable.ic_star),
-                                                contentDescription = "Estrella",
-                                                tint = Color(0xFF7C3AED),
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text(
-                                                text = perfil.puntajeTotal,
-                                                fontSize = 14.sp,
-                                                color = Color(0xFF7C3AED),
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
-                                    }
-                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "Puntuación total",
+                                    fontSize = 13.sp,
+                                    color = Color(0xFFA5A1B3)
+                                )
                             }
                         }
-
-                        Spacer(modifier = Modifier.height(20.dp))
 
                         Card(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(24.dp),
                             colors = CardDefaults.cardColors(containerColor = Color.White),
                             elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
                         ) {
                             Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(24.dp)
+                                modifier = Modifier.padding(20.dp)
                             ) {
                                 Text(
-                                    text = "Última puntuación",
-                                    fontSize = 18.sp,
+                                    text = perfil.monedas,
+                                    fontSize = 24.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFF4C18C9)
                                 )
-
-                                Spacer(modifier = Modifier.height(16.dp))
-
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.ic_star),
-                                        contentDescription = "Estrella",
-                                        tint = Color(0xFF7C3AED),
-                                        modifier = Modifier.size(36.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Text(
-                                        text = perfil.ultimaPuntuacion,
-                                        fontSize = 28.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF7C3AED)
-                                    )
-                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "Monedas",
+                                    fontSize = 13.sp,
+                                    color = Color(0xFFA5A1B3)
+                                )
                             }
                         }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Tarjeta de Artículo equipado
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(24.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF3E8FF)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(20.dp)
+                        ) {
+                            Text(
+                                text = "Artículo equipado",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF4C18C9)
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = perfil.articuloEquipado,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF7C3AED)
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Puedes cambiarlo desde la Tienda.",
+                                fontSize = 12.sp,
+                                color = Color(0xFF7C3AED)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    // Botón de Cerrar Sesión
+                    Button(
+                        onClick = onCerrarSesionClick,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            text = "Cerrar sesión",
+                            color = Color.White,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             }
