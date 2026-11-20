@@ -1,8 +1,12 @@
 package com.example.padifeni_android.domain.model
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.RawRes
+
 data class AprendeItem(
-    val id: Int,
-    val imageRes: Int,
+    val id: String,
+    @DrawableRes val imageRes: Int,
+    @RawRes val audioRes: Int? = null,
     val title: String,
     val subtitle: String,
     val category: String
@@ -11,5 +15,5 @@ data class AprendeItem(
 data class AprendeCategory(
     val id: String,
     val name: String,
-    val iconRes: Int
+    @DrawableRes val iconRes: Int
 )

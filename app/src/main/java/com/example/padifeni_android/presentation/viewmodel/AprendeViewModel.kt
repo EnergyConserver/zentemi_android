@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.padifeni_android.domain.model.AprendeCategory
 import com.example.padifeni_android.domain.model.AprendeItem
 import com.example.padifeni_android.domain.usecase.GetAprendeFilterDataUseCase
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 enum class ViewType { GRID, LIST }
@@ -28,15 +29,37 @@ class AprendeViewModel(
     private val _viewType = mutableStateOf(ViewType.GRID)
     val viewType: State<ViewType> = _viewType
 
-    init {
-        loadData()
-    }
+    private val _isLoading = mutableStateOf(false)
+    val isLoading: State<Boolean> = _isLoading
+
+    private val _errorMessage = mutableStateOf<String?>(null)
+    val errorMessage: State<String?> = _errorMessage
 
     fun loadData() {
         viewModelScope.launch {
-            _allItems.value = useCase.getItems()
-            _categories.value = useCase.getCategories()
-            applyFilters(_selectedCategories.value)
+            _isLoading.value = true
+            _errorMessage.value = null
+
+            try {
+                val loadedItems = try {
+                    useCase.getItems()
+                } catch (_: Exception) {
+                    delay(600)
+                    useCase.getItems()
+                }
+
+                val loadedCategories = useCase.getCategories()
+
+                _allItems.value = loadedItems
+                _categories.value = loadedCategories
+                applyFilters(_selectedCategories.value)
+            } catch (e: Exception) {
+                _allItems.value = emptyList()
+                _filteredItems.value = emptyList()
+                _errorMessage.value = e.localizedMessage ?: "Error al cargar el vocabulario"
+            } finally {
+                _isLoading.value = false
+            }
         }
     }
 
