@@ -12,6 +12,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.example.padifeni_android.data.datasource.AuthLocalDataSource
+import com.example.padifeni_android.data.local.LocalMediaRepository
 import com.example.padifeni_android.data.remote.RetrofitClient
 import com.example.padifeni_android.data.remote.SessionManager
 import com.example.padifeni_android.data.remote.SupabaseClientInstance
@@ -62,7 +63,8 @@ class MainActivity : ComponentActivity() {
                 factory = object : ViewModelProvider.Factory {
                     @Suppress("UNCHECKED_CAST")
                     override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                        val repository = AprendeRepositoryImpl()
+                        val mediaRepository = LocalMediaRepository(applicationContext)
+                        val repository = AprendeRepositoryImpl(RetrofitClient.apiService, mediaRepository)
                         val useCase = GetAprendeFilterDataUseCase(repository)
                         return AprendeViewModel(useCase) as T
                     }

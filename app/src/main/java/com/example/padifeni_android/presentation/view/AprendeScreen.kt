@@ -18,8 +18,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -29,18 +32,22 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.padifeni_android.R
+import com.example.padifeni_android.data.local.LocalAudioPlayer
 import com.example.padifeni_android.domain.model.AprendeItem
 import com.example.padifeni_android.presentation.viewmodel.AprendeViewModel
 import com.example.padifeni_android.presentation.viewmodel.ViewType
@@ -57,7 +64,23 @@ fun AprendeScreen(
     val categories = viewModel.categories.value
     val viewType = viewModel.viewType.value
     val selectedCategories = viewModel.selectedCategories.value
+    val isLoading = viewModel.isLoading.value
+    val errorMessage = viewModel.errorMessage.value
     val isMenuOpen = remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val audioPlayer = remember(context) { LocalAudioPlayer(context) }
+
+    LaunchedEffect(Unit) {
+        if (items.isEmpty() && errorMessage == null && !isLoading) {
+            viewModel.loadData()
+        }
+    }
+
+    DisposableEffect(audioPlayer) {
+        onDispose {
+            audioPlayer.release()
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
@@ -107,61 +130,106 @@ fun AprendeScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Determinamos qué categorías vamos a mostrar iterativamente por secciones
-                val activeCategories = if (selectedCategories.contains("todo") || selectedCategories.isEmpty()) {
-                    categories.filter { it.id != "todo" }
-                } else {
-                    categories.filter { selectedCategories.contains(it.id) }
-                }
+                when {
+                    isLoading -> {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(color = Color(0xFF4C18C9))
+                        }
+                    }
 
-                // LazyColumn que agrupa y muestra sección por sección con sus tarjetas
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 20.dp)
-                ) {
-                    activeCategories.forEach { category ->
-                        val sectionItems = items.filter { it.category == category.id }
-
-                        if (sectionItems.isNotEmpty()) {
-                            // Cabecera de la Sección X / Sección Y
-                            item(key = "header_${category.id}") {
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(id = R.drawable.learn_icon),
-                                            contentDescription = null,
-                                            tint = Color(0xFFBFA8FF),
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = "Sección: ${category.name}",
-                                            fontSize = 18.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = Color(0xFF9370DB)
-                                        )
-                                    }
-                                    HorizontalDivider(
-                                        color = Color(0xFFBFA8FF).copy(alpha = 0.5f),
-                                        thickness = 1.dp,
-                                        modifier = Modifier.padding(bottom = 8.dp)
-                                    )
-                                }
+                    errorMessage != null && items.isEmpty() -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = errorMessage,
+                                color = Color(0xFF4C18C9),
+                                fontSize = 14.sp
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Button(
+                                onClick = { viewModel.loadData() },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4C18C9))
+                            ) {
+                                Text("Reintentar", color = Color.White)
                             }
+                        }
+                    }
 
-                            // Tarjetas correspondientes a esta sección (en Cuadrícula o Lista)
-                            items(sectionItems, key = { it.id }) { item ->
-                                if (viewType == ViewType.GRID) {
-                                    AprendeCard(item = item)
-                                } else {
-                                    AprendeListItem(item = item)
+                    else -> {
+                        // Determinamos qué categorías vamos a mostrar iterativamente por secciones
+                        val activeCategories = if (selectedCategories.contains("todo") || selectedCategories.isEmpty()) {
+                            categories.filter { it.id != "todo" }
+                        } else {
+                            categories.filter { selectedCategories.contains(it.id) }
+                        }
+
+                        // LazyColumn que agrupa y muestra sección por sección con sus tarjetas
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 20.dp)
+                        ) {
+                            activeCategories.forEach { category ->
+                                val sectionItems = items.filter { it.category == category.id }
+
+                                if (sectionItems.isNotEmpty()) {
+                                    // Cabecera de la Sección X / Sección Y
+                                    item(key = "header_${category.id}") {
+                                        Column(modifier = Modifier.fillMaxWidth()) {
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(id = R.drawable.learn_icon),
+                                                    contentDescription = null,
+                                                    tint = Color(0xFFBFA8FF),
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text(
+                                                    text = "Sección: ${category.name}",
+                                                    fontSize = 18.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = Color(0xFF9370DB)
+                                                )
+                                            }
+                                            HorizontalDivider(
+                                                color = Color(0xFFBFA8FF).copy(alpha = 0.5f),
+                                                thickness = 1.dp,
+                                                modifier = Modifier.padding(bottom = 8.dp)
+                                            )
+                                        }
+                                    }
+
+                                    // Tarjetas correspondientes a esta sección (en Cuadrícula o Lista)
+                                    items(
+                                        items = sectionItems,
+                                        key = { item -> "${category.id}_${item.id}_${item.title}" }
+                                    ) { item ->
+                                        if (viewType == ViewType.GRID) {
+                                            AprendeCard(
+                                                item = item,
+                                                onPlayAudio = { uuid -> audioPlayer.play(uuid) }
+                                            )
+                                        } else {
+                                            AprendeListItem(
+                                                item = item,
+                                                onPlayAudio = { uuid -> audioPlayer.play(uuid) }
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -181,7 +249,10 @@ fun AprendeScreen(
 
 // Componente para vista en Lista (sin imágenes)
 @Composable
-fun AprendeListItem(item: AprendeItem) {
+fun AprendeListItem(
+    item: AprendeItem,
+    onPlayAudio: (String) -> Unit = {}
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -197,7 +268,7 @@ fun AprendeListItem(item: AprendeItem) {
                 Text(text = item.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4C18C9))
                 Text(text = item.subtitle, fontSize = 14.sp, color = Color(0xFFA5A1B3))
             }
-            IconButton(onClick = { /* Acción de audio */ }) {
+            IconButton(onClick = { onPlayAudio(item.id) }) {
                 Icon(painter = painterResource(id = R.drawable.sound), contentDescription = "Audio", tint = Color(0xFF7C3AED))
             }
         }
@@ -205,7 +276,10 @@ fun AprendeListItem(item: AprendeItem) {
 }
 
 @Composable
-fun AprendeCard(item: AprendeItem) {
+fun AprendeCard(
+    item: AprendeItem,
+    onPlayAudio: (String) -> Unit = {}
+) {
     Card(
         modifier = Modifier
             .width(250.dp)
@@ -227,7 +301,7 @@ fun AprendeCard(item: AprendeItem) {
                     modifier = Modifier.fillMaxSize()
                 )
                 IconButton(
-                    onClick = { /* Acción de audio */ },
+                    onClick = { onPlayAudio(item.id) },
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(10.dp)
