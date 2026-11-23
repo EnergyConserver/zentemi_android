@@ -1,6 +1,7 @@
 package com.example.padifeni_android.data.repository
 
 import com.example.padifeni_android.R
+import com.example.padifeni_android.data.local.AprendeCacheManager
 import com.example.padifeni_android.data.local.LocalMediaRepository
 import com.example.padifeni_android.data.remote.ZentemiApiService
 import com.example.padifeni_android.domain.model.AprendeCategory
@@ -9,24 +10,38 @@ import com.example.padifeni_android.domain.repository.AprendeRepository
 
 class AprendeRepositoryImpl(
     private val apiService: ZentemiApiService,
-    private val mediaRepository: LocalMediaRepository
+    private val mediaRepository: LocalMediaRepository,
+    private val cacheManager: AprendeCacheManager
 ) : AprendeRepository {
 
-    override suspend fun getAprendeItems(): List<AprendeItem> {
-        val remoteItems = apiService.getAllLearningContent() // GET /v1/learning/
+    override suspend fun getAprendeItems(forceRefresh: Boolean): List<AprendeItem> {
+        if (!forceRefresh && cacheManager.hasCachedItems()) {
+            val cached = cacheManager.loadItems()
+            if (cached.isNotEmpty()) {
+                return cached
+            }
+        }
 
-        return remoteItems.map { dto ->
-            val resolvedImage = mediaRepository.imageId(dto.id) ?: R.drawable.ic_logo
-            val resolvedAudio = mediaRepository.audioId(dto.id)
+        return try {
+            val remoteItems = apiService.getAllLearningContent() // GET /v1/learning/[cite: 5, 6]
+            val mapped = remoteItems.map { dto ->
+                val resolvedImage = mediaRepository.imageId(dto.id) ?: R.drawable.ic_logo
+                val resolvedAudio = mediaRepository.audioId(dto.id)
 
-            AprendeItem(
-                id = dto.id,
-                imageRes = resolvedImage,
-                audioRes = resolvedAudio,
-                title = dto.yuhmu,
-                subtitle = dto.spanish,
-                category = mapSectionToCategory(dto.contentSection)
-            )
+                AprendeItem(
+                    id = dto.id,
+                    imageRes = resolvedImage,
+                    audioRes = resolvedAudio,
+                    title = dto.yuhmu,
+                    subtitle = dto.spanish,
+                    category = mapSectionToCategory(dto.contentSection)
+                )
+            }
+            cacheManager.saveItems(mapped)
+            mapped
+        } catch (e: Exception) {
+            val fallback = cacheManager.loadItems()
+            if (fallback.isNotEmpty()) fallback else throw e
         }
     }
 
@@ -45,6 +60,10 @@ class AprendeRepositoryImpl(
             AprendeCategory("Clima", "Clima", R.drawable.ic_logo),
             AprendeCategory("Artículos", "Artículos", R.drawable.ic_logo)
         )
+    }
+
+    override suspend fun clearCache() {
+        cacheManager.clearCache()
     }
 
     private fun mapSectionToCategory(section: String): String {
