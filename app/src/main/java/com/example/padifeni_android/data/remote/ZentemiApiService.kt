@@ -5,6 +5,7 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -36,6 +37,24 @@ data class CreateGameSessionResponse(
     @SerializedName("join_code") val joinCode: String
 )
 
+data class StoreItemDto(
+    val id: String,
+    val name: String,
+    val asset: String,
+    val cost: Int,
+    val owned: Boolean = false,
+    @SerializedName("is_equipped") val isEquipped: Boolean = false
+)
+
+data class InventoryActionDto(
+    val id: String,
+    val name: String,
+    val asset: String,
+    val cost: Int,
+    @SerializedName("acquired_at") val acquiredAt: String? = null,
+    @SerializedName("is_equipped") val isEquipped: Boolean = false
+)
+
 interface ZentemiApiService {
 
     @GET("health")
@@ -59,4 +78,20 @@ interface ZentemiApiService {
     suspend fun createGameSession(
         @Body request: CreateGameSessionRequest
     ): CreateGameSessionResponse
+
+    @GET("v1/inventory")
+    suspend fun getInventoryItems(): List<InventoryActionDto>
+
+    @GET("v1/store")
+    suspend fun getStoreItems(): List<StoreItemDto>
+
+    @POST("v1/store/{itemID}/purchase")
+    suspend fun purchaseStoreItem(
+        @Path("itemID") itemId: String
+    ): InventoryActionDto
+
+    @PUT("v1/inventory/{itemID}/equip")
+    suspend fun equipInventoryItem(
+        @Path("itemID") itemId: String
+    ): InventoryActionDto
 }

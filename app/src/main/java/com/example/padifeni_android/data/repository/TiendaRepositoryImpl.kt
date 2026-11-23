@@ -1,40 +1,102 @@
 package com.example.padifeni_android.data.repository
 
+import android.content.Context
 import com.example.padifeni_android.R
+import com.example.padifeni_android.data.local.TiendaCacheManager
+import com.example.padifeni_android.data.remote.StoreItemDto
+import com.example.padifeni_android.data.remote.ZentemiApiService
 import com.example.padifeni_android.domain.model.TiendaItem
 import com.example.padifeni_android.domain.repository.TiendaRepository
 
-class TiendaRepositoryImpl : TiendaRepository {
-    override suspend fun getTiendaItems(): List<TiendaItem> {
-        return listOf(
-            TiendaItem(
-                id = 1,
-                imageRes = R.drawable.ic_logo,
-                title = "Rosa 500P",
-                price = 500
-            ),
-            TiendaItem(
-                id = 2,
-                imageRes = R.drawable.ic_logo,
-                title = "Verde 500P",
-                price = 500
-            ),
-            TiendaItem(
-                id = 3,
-                imageRes = R.drawable.ic_logo,
-                title = "Azul fuerte 500P",
-                price = 500
-            ),
-            TiendaItem(
-                id = 4,
-                imageRes = R.drawable.ic_logo,
-                title = "Morado 500P",
-                price = 500
-            )
-        )
+class TiendaRepositoryImpl(
+    private val context: Context,
+    private val apiService: ZentemiApiService,
+    private val cacheManager: TiendaCacheManager
+) : TiendaRepository {
+
+    override suspend fun getTiendaItems(forceRefresh: Boolean): List<TiendaItem> {
+        if (!forceRefresh && cacheManager.hasCache()) {
+            cacheManager.loadTienda()?.let { cached ->
+                if (cached.items.isNotEmpty()) return cached.items
+            }
+        }
+
+        val result: List<TiendaItem> = try {
+            val remoteItems = apiService.getStoreItems()
+            val mapped = remoteItems.map { dto -> dto.toDomain() }
+            val currentPuntos = cacheManager.loadTienda()?.puntos ?: "0"
+            cacheManager.saveTienda(currentPuntos, mapped)
+            mapped
+        } catch (e: Exception) {
+            val fallback = cacheManager.loadTienda()?.items.orEmpty()
+            if (fallback.isNotEmpty()) fallback else throw e
+        }
+        return result
     }
 
-    override suspend fun getPuntosDisponibles(): String {
-        return "1742"
+    override suspend fun getPuntosDisponibles(forceRefresh: Boolean): String {
+        if (!forceRefresh && cacheManager.hasCache()) {
+            cacheManager.loadTienda()?.let { return it.puntos }
+        }
+
+        val puntos: String = try {
+            val account = apiService.getAccount()
+            val value = account.coins.toString()
+            val currentItems = cacheManager.loadTienda()?.items.orEmpty()
+            cacheManager.saveTienda(value, currentItems)
+            value
+        } catch (e: Exception) {
+            val fallback = cacheManager.loadTienda()?.puntos
+            fallback ?: throw e
+        }
+        return puntos
+    }
+
+    override suspend fun comprarItem(itemId: String) {
+        apiService.purchaseStoreItem(itemId)
+        val updatedItems = apiService.getStoreItems().map { dto -> dto.toDomain() }
+        val updatedCoins = apiService.getAccount().coins.toString()
+        cacheManager.saveTienda(updatedCoins, updatedItems)
+    }
+
+    override suspend fun equiparItem(itemId: String) {
+        apiService.equipInventoryItem(itemId)
+        val updatedItems = apiService.getStoreItems().map { dto -> dto.toDomain() }
+        val currentCoins = cacheManager.loadTienda()?.puntos ?: "0"
+        cacheManager.saveTienda(currentCoins, updatedItems)
+    }
+
+    override suspend fun clearCache() {
+        cacheManager.clearCache()
+    }
+
+    override suspend fun getEquippedItemName(): String {
+        val currentItems = try {
+            getTiendaItems(forceRefresh = false)
+        } catch (_: Exception) {
+            emptyList()
+        }
+        val equipped = currentItems.firstOrNull { it.isEquipped } ?: return "Ninguno"
+        return equipped.title
+            .removeSuffix(" (Equipado)")
+            .removeSuffix(" (Adquirido)")
+            .trim()
+            .ifBlank { "Ninguno" }
+    }
+
+    private fun StoreItemDto.toDomain(): TiendaItem {
+        val baseName = asset.substringBeforeLast(".").lowercase()
+        val resId = context.resources.getIdentifier(baseName, "drawable", context.packageName)
+        val resolvedDrawable = if (resId != 0) resId else R.drawable.ic_logo
+
+        return TiendaItem(
+            id = id,
+            imageRes = resolvedDrawable,
+            title = if (owned) name else "$name ${cost}P",
+            price = cost,
+            asset = asset,
+            owned = owned,
+            isEquipped = isEquipped
+        )
     }
 }

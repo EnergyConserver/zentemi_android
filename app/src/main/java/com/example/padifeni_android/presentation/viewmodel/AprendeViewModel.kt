@@ -35,17 +35,17 @@ class AprendeViewModel(
     private val _errorMessage = mutableStateOf<String?>(null)
     val errorMessage: State<String?> = _errorMessage
 
-    fun loadData() {
+    fun loadData(forceRefresh: Boolean = false) {
         viewModelScope.launch {
             _isLoading.value = true
             _errorMessage.value = null
 
             try {
                 val loadedItems = try {
-                    useCase.getItems()
+                    useCase.getItems(forceRefresh)
                 } catch (_: Exception) {
                     delay(600)
-                    useCase.getItems()
+                    useCase.getItems(forceRefresh)
                 }
 
                 val loadedCategories = useCase.getCategories()
@@ -60,6 +60,15 @@ class AprendeViewModel(
             } finally {
                 _isLoading.value = false
             }
+        }
+    }
+
+    fun onSessionLoggedOut() {
+        viewModelScope.launch {
+            useCase.clearCache()
+            _allItems.value = emptyList()
+            _filteredItems.value = emptyList()
+            _errorMessage.value = null
         }
     }
 

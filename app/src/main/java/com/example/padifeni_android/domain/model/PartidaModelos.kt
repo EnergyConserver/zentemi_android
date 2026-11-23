@@ -24,3 +24,16 @@ data class CartaOpcion(
     val imageRes: Int? = null,
     val esCorrecta: Boolean = false
 )
+
+data class SalaEsperaState(
+    val pin: String = "",
+    val esHost: Boolean = false,
+    val estadoConexion: String = "connected",
+    val jugadoresConectados: Int = 1
+)
+
+data class ResultadoPartida(
+    val puntuacionFinal: Int = 0,
+    val posicionFinal: Int = 1,
+    val rankingFinal: List<RankingPlayer> = emptyList()
+)

@@ -1,5 +1,6 @@
 package com.example.padifeni_android.presentation.view
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -26,7 +27,15 @@ fun PerfilScreen(
     onCerrarSesionClick: () -> Unit = {}
 ) {
     val perfil = viewModel.perfil.value
+    val isLoading = viewModel.isLoading.value
+    val errorMessage = viewModel.errorMessage.value
     val isMenuOpen = remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        if (perfil == null && errorMessage == null && !isLoading) {
+            viewModel.loadPerfilData()
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -69,15 +78,15 @@ fun PerfilScreen(
                                 text = "Mi Perfil",
                                 fontSize = 22.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF4C18C9)
+                                color = Color(0xFFBFA8FF)
                             )
                         }
-                        androidx.compose.foundation.Image(
+                        Image(
                             painter = painterResource(id = R.drawable.ic_logo_name),
                             contentDescription = "Logo",
                             modifier = Modifier
-                                .width(110.dp)
-                                .height(35.dp),
+                                .width(140.dp)
+                                .height(46.dp),
                             contentScale = ContentScale.Fit
                         )
                     }
@@ -85,161 +94,205 @@ fun PerfilScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                if (perfil != null) {
-                    // Tarjeta Principal del Usuario
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-                    ) {
+                when {
+                    isLoading && perfil == null -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(color = Color(0xFF4C18C9))
+                        }
+                    }
+
+                    errorMessage != null && perfil == null -> {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 28.dp, horizontal = 24.dp),
+                                .weight(1f)
+                                .padding(horizontal = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = errorMessage,
+                                color = Color(0xFF4C18C9),
+                                fontSize = 14.sp
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Button(
+                                onClick = { viewModel.loadPerfilData() },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4C18C9))
+                            ) {
+                                Text("Reintentar", color = Color.White)
+                            }
+                        }
+                    }
+
+                    perfil != null -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(90.dp)
-                                    .background(Color(0xFFEDE9FE), CircleShape),
-                                contentAlignment = Alignment.Center
+                            // Tarjeta Principal del Usuario
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(24.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color.White),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
                             ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_profile),
-                                    contentDescription = "Avatar",
-                                    tint = Color(0xFF4C18C9),
-                                    modifier = Modifier.size(50.dp)
-                                )
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 28.dp, horizontal = 24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(90.dp)
+                                            .background(Color(0xFFEDE9FE), CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(id = R.drawable.ic_profile),
+                                            contentDescription = "Avatar",
+                                            tint = Color(0xFF4C18C9),
+                                            modifier = Modifier.size(50.dp)
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.height(16.dp))
+
+                                    Text(
+                                        text = perfil.nombre,
+                                        fontSize = 22.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF4C18C9)
+                                    )
+
+                                    Spacer(modifier = Modifier.height(4.dp))
+
+                                    Text(
+                                        text = "Miembro desde ${perfil.miembroDesde}",
+                                        fontSize = 13.sp,
+                                        color = Color(0xFFA5A1B3),
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
                             }
 
                             Spacer(modifier = Modifier.height(16.dp))
 
-                            Text(
-                                text = perfil.nombre,
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF4C18C9)
-                            )
+                            // Fila de Estadísticas (Puntaje Total y Monedas)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                            ) {
+                                Card(
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(24.dp),
+                                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(20.dp)
+                                    ) {
+                                        Text(
+                                            text = perfil.puntajeTotal,
+                                            fontSize = 24.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF4C18C9)
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = "Puntuación total",
+                                            fontSize = 13.sp,
+                                            color = Color(0xFFA5A1B3)
+                                        )
+                                    }
+                                }
 
-                            Spacer(modifier = Modifier.height(4.dp))
+                                Card(
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(24.dp),
+                                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(20.dp)
+                                    ) {
+                                        Text(
+                                            text = perfil.monedas,
+                                            fontSize = 24.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF4C18C9)
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = "Monedas",
+                                            fontSize = 13.sp,
+                                            color = Color(0xFFA5A1B3)
+                                        )
+                                    }
+                                }
+                            }
 
-                            Text(
-                                text = "Miembro desde ${perfil.miembroDesde}",
-                                fontSize = 13.sp,
-                                color = Color(0xFFA5A1B3),
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
+                            Spacer(modifier = Modifier.height(16.dp))
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                            // Tarjeta de Artículo equipado
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(24.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFFF3E8FF)),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(20.dp)
+                                ) {
+                                    Text(
+                                        text = "Artículo equipado",
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF4C18C9)
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = perfil.articuloEquipado,
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF7C3AED)
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = "Puedes cambiarlo desde la Tienda.",
+                                        fontSize = 12.sp,
+                                        color = Color(0xFF7C3AED)
+                                    )
+                                }
+                            }
 
-                    // Fila de Estadísticas (Puntaje Total y Monedas)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Card(
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(24.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(20.dp)
+                            Spacer(modifier = Modifier.height(24.dp))
+
+                            // Botón de Cerrar Sesión
+                            Button(
+                                onClick = onCerrarSesionClick,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
+                                shape = RoundedCornerShape(12.dp)
                             ) {
                                 Text(
-                                    text = perfil.puntajeTotal,
-                                    fontSize = 24.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF4C18C9)
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "Puntuación total",
-                                    fontSize = 13.sp,
-                                    color = Color(0xFFA5A1B3)
+                                    text = "Cerrar sesión",
+                                    color = Color.White,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
                         }
-
-                        Card(
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(24.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(20.dp)
-                            ) {
-                                Text(
-                                    text = perfil.monedas,
-                                    fontSize = 24.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF4C18C9)
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "Monedas",
-                                    fontSize = 13.sp,
-                                    color = Color(0xFFA5A1B3)
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Tarjeta de Artículo equipado
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF3E8FF)),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(20.dp)
-                        ) {
-                            Text(
-                                text = "Artículo equipado",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF4C18C9)
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = perfil.articuloEquipado,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF7C3AED)
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "Puedes cambiarlo desde la Tienda.",
-                                fontSize = 12.sp,
-                                color = Color(0xFF7C3AED)
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    // Botón de Cerrar Sesión
-                    Button(
-                        onClick = onCerrarSesionClick,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text(
-                            text = "Cerrar sesión",
-                            color = Color.White,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
-                        )
                     }
                 }
             }
