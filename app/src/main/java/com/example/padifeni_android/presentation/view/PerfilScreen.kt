@@ -78,15 +78,15 @@ fun PerfilScreen(
                                 text = "Mi Perfil",
                                 fontSize = 22.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF4C18C9)
+                                color = Color(0xFFBFA8FF)
                             )
                         }
                         Image(
                             painter = painterResource(id = R.drawable.ic_logo_name),
                             contentDescription = "Logo",
                             modifier = Modifier
-                                .width(110.dp)
-                                .height(35.dp),
+                                .width(140.dp)
+                                .height(46.dp),
                             contentScale = ContentScale.Fit
                         )
                     }

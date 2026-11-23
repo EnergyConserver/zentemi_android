@@ -8,13 +8,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.compose.rememberNavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import com.example.padifeni_android.data.datasource.AuthLocalDataSource
 import com.example.padifeni_android.data.local.AprendeCacheManager
 import com.example.padifeni_android.data.local.LocalMediaRepository
 import com.example.padifeni_android.data.local.PerfilCacheManager
+import com.example.padifeni_android.data.local.TiendaCacheManager
 import com.example.padifeni_android.data.remote.RetrofitClient
 import com.example.padifeni_android.data.remote.SessionManager
 import com.example.padifeni_android.data.remote.SupabaseClientInstance
@@ -43,7 +44,6 @@ import com.example.padifeni_android.presentation.viewmodel.RegisterViewModel
 import com.example.padifeni_android.presentation.viewmodel.TiendaViewModel
 import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 class MainActivity : ComponentActivity() {
@@ -67,9 +67,56 @@ class MainActivity : ComponentActivity() {
                     override fun <T : ViewModel> create(modelClass: Class<T>): T {
                         val mediaRepository = LocalMediaRepository(applicationContext)
                         val cacheManager = AprendeCacheManager(applicationContext, mediaRepository)
-                        val repository = AprendeRepositoryImpl(RetrofitClient.apiService, mediaRepository, cacheManager)
+                        val repository = AprendeRepositoryImpl(
+                            RetrofitClient.apiService,
+                            mediaRepository,
+                            cacheManager
+                        )
                         val useCase = GetAprendeFilterDataUseCase(repository)
                         return AprendeViewModel(useCase) as T
+                    }
+                }
+            )
+
+            val perfilViewModel: PerfilViewModel = viewModel(
+                factory = object : ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                        val cacheManager = PerfilCacheManager(applicationContext)
+                        val tiendaCacheManager = TiendaCacheManager(applicationContext)
+                        val tiendaRepository = TiendaRepositoryImpl(
+                            applicationContext,
+                            RetrofitClient.apiService,
+                            tiendaCacheManager
+                        )
+                        val repository = PerfilRepositoryImpl(
+                            apiService = RetrofitClient.apiService,
+                            cacheManager = cacheManager,
+                            tiendaRepository = tiendaRepository
+                        )
+                        val useCase = GetPerfilDataUseCase(repository)
+                        return PerfilViewModel(useCase) as T
+                    }
+                }
+            )
+
+            val tiendaViewModel: TiendaViewModel = viewModel(
+                factory = object : ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                        val cacheManager = TiendaCacheManager(applicationContext)
+                        val repository = TiendaRepositoryImpl(
+                            applicationContext,
+                            RetrofitClient.apiService,
+                            cacheManager
+                        )
+                        val useCase = GetTiendaDataUseCase(repository)
+                        return TiendaViewModel(
+                            getTiendaDataUseCase = useCase,
+                            onTiendaUpdated = {
+                                perfilViewModel.loadPerfilData(forceRefresh = true)
+                            }
+                        ) as T
                     }
                 }
             )
@@ -86,7 +133,7 @@ class MainActivity : ComponentActivity() {
                             @Suppress("UNCHECKED_CAST")
                             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                                 return LoginViewModel(
-                                    saveTokenLocally = { token ->
+                                    saveTokenLocally = { _ ->
                                         localDataSource.setLoggedIn(true)
                                     }
                                 ) as T
@@ -98,6 +145,9 @@ class MainActivity : ComponentActivity() {
                         viewModel = viewModel,
                         onCrearCuentaClick = { navController.navigate("crear_cuenta") },
                         onLoginSuccess = {
+                            aprendeViewModel.loadData(forceRefresh = true)
+                            perfilViewModel.loadPerfilData(forceRefresh = true)
+                            tiendaViewModel.loadTiendaData(forceRefresh = true)
                             navController.navigate("aprende") {
                                 popUpTo("inicio") { inclusive = true }
                             }
@@ -124,6 +174,9 @@ class MainActivity : ComponentActivity() {
                         viewModel = viewModel,
                         onIniciarSesionClick = { navController.popBackStack() },
                         onRegistroSuccess = { _ ->
+                            aprendeViewModel.loadData(forceRefresh = true)
+                            perfilViewModel.loadPerfilData(forceRefresh = true)
+                            tiendaViewModel.loadTiendaData(forceRefresh = true)
                             navController.navigate("aprende") {
                                 popUpTo("inicio") { inclusive = true }
                             }
@@ -177,42 +230,20 @@ class MainActivity : ComponentActivity() {
                     )
                 }
                 composable("tienda") {
-                    val viewModel: TiendaViewModel = viewModel(
-                        factory = object : ViewModelProvider.Factory {
-                            @Suppress("UNCHECKED_CAST")
-                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                                val repository = TiendaRepositoryImpl()
-                                val useCase = GetTiendaDataUseCase(repository)
-                                return TiendaViewModel(useCase) as T
-                            }
-                        }
-                    )
-
                     TiendaScreen(
-                        viewModel = viewModel,
+                        viewModel = tiendaViewModel,
                         navController = navController
                     )
                 }
                 composable("perfil") {
-                    val localDataSource = AuthLocalDataSource(applicationContext)
-
-                    val viewModel: PerfilViewModel = viewModel(
-                        factory = object : ViewModelProvider.Factory {
-                            @Suppress("UNCHECKED_CAST")
-                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                                val cacheManager = PerfilCacheManager(applicationContext)
-                                val repository = PerfilRepositoryImpl(RetrofitClient.apiService, cacheManager)
-                                val useCase = GetPerfilDataUseCase(repository)
-                                return PerfilViewModel(useCase) as T
-                            }
-                        }
-                    )
-
                     PerfilScreen(
-                        viewModel = viewModel,
+                        viewModel = perfilViewModel,
                         navController = navController,
                         onCerrarSesionClick = {
-                            kotlinx.coroutines.runBlocking {
+                            aprendeViewModel.onSessionLoggedOut()
+                            perfilViewModel.onSessionLoggedOut()
+                            tiendaViewModel.onSessionLoggedOut()
+                            runBlocking {
                                 try {
                                     SupabaseClientInstance.client.auth.signOut()
                                 } catch (e: Exception) {}

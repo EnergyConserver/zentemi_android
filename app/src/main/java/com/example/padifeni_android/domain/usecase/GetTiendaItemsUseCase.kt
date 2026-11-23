@@ -4,11 +4,18 @@ import com.example.padifeni_android.domain.model.TiendaItem
 import com.example.padifeni_android.domain.repository.TiendaRepository
 
 class GetTiendaDataUseCase(private val repository: TiendaRepository) {
-    suspend fun getItems(): List<TiendaItem> {
-        return repository.getTiendaItems()
-    }
+    suspend fun getItems(forceRefresh: Boolean = false): List<TiendaItem> =
+        repository.getTiendaItems(forceRefresh)
 
-    suspend fun getPuntos(): String {
-        return repository.getPuntosDisponibles()
-    }
+    suspend fun getPuntos(forceRefresh: Boolean = false): String =
+        repository.getPuntosDisponibles(forceRefresh)
+
+    suspend fun comprarItem(itemId: String) =
+        repository.comprarItem(itemId)
+
+    suspend fun equiparItem(itemId: String) =
+        repository.equiparItem(itemId)
+
+    suspend fun clearCache() =
+        repository.clearCache()
 }

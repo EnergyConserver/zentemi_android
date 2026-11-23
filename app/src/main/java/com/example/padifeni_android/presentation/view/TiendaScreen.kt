@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
@@ -30,7 +31,15 @@ fun TiendaScreen(
 ) {
     val puntos = viewModel.puntos.value
     val items = viewModel.items.value
+    val isLoading = viewModel.isLoading.value
+    val statusMessage = viewModel.statusMessage.value
     val isMenuOpen = remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        if (items.isEmpty() && !isLoading) {
+            viewModel.loadTiendaData()
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -41,7 +50,8 @@ fun TiendaScreen(
             containerColor = Color(0xFFF8F6FC)
         ) { paddingValues ->
             Column(
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
                     .padding(paddingValues)
             ) {
                 Surface(
@@ -109,20 +119,48 @@ fun TiendaScreen(
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF0D9488)
                     )
+
+                    if (statusMessage != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFFEDE9FE)
+                        ) {
+                            Text(
+                                text = statusMessage,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Color(0xFF4C18C9)
+                            )
+                        }
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    items(items) { item ->
-                        TiendaCard(item = item, onComprarClick = {})
+                if (isLoading && items.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = Color(0xFF4C18C9))
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        items(items, key = { it.id }) { item ->
+                            TiendaCard(
+                                item = item,
+                                onComprarClick = { viewModel.onItemClick(item) }
+                            )
+                        }
                     }
                 }
             }
@@ -140,6 +178,12 @@ fun TiendaScreen(
 
 @Composable
 fun TiendaCard(item: TiendaItem, onComprarClick: () -> Unit) {
+    val badgeText: String? = when {
+        item.isEquipped -> "Equipado"
+        item.owned -> "Comprado"
+        else -> null
+    }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -167,6 +211,24 @@ fun TiendaCard(item: TiendaItem, onComprarClick: () -> Unit) {
                     modifier = Modifier.size(100.dp),
                     contentScale = ContentScale.Fit
                 )
+
+                if (badgeText != null) {
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(2.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (item.isEquipped) Color(0xFF0D9488) else Color(0xFFEDE9FE)
+                    ) {
+                        Text(
+                            text = badgeText,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (item.isEquipped) Color.White else Color(0xFF4C18C9)
+                        )
+                    }
+                }
             }
 
             Button(
@@ -175,14 +237,18 @@ fun TiendaCard(item: TiendaItem, onComprarClick: () -> Unit) {
                     .fillMaxWidth()
                     .height(44.dp),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (item.isEquipped) Color(0xFFF3E8FF) else Color.White
+                ),
                 elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)
             ) {
                 Text(
                     text = item.title,
                     color = Color(0xFF7C3AED),
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

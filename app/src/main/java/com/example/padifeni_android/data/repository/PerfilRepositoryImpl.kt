@@ -4,10 +4,12 @@ import com.example.padifeni_android.data.local.PerfilCacheManager
 import com.example.padifeni_android.data.remote.ZentemiApiService
 import com.example.padifeni_android.domain.model.PerfilUser
 import com.example.padifeni_android.domain.repository.PerfilRepository
+import com.example.padifeni_android.domain.repository.TiendaRepository
 
 class PerfilRepositoryImpl(
     private val apiService: ZentemiApiService,
-    private val cacheManager: PerfilCacheManager
+    private val cacheManager: PerfilCacheManager,
+    private val tiendaRepository: TiendaRepository? = null
 ) : PerfilRepository {
 
     override suspend fun getPerfilData(forceRefresh: Boolean): PerfilUser {
@@ -18,6 +20,12 @@ class PerfilRepositoryImpl(
             }
         }
 
+        val equippedName = try {
+            tiendaRepository?.getEquippedItemName() ?: "Ninguno"
+        } catch (_: Exception) {
+            cacheManager.loadProfile()?.articuloEquipado ?: "Ninguno"
+        }
+
         val perfil: PerfilUser = try {
             val account = apiService.getAccount()
             val mapped = PerfilUser(
@@ -25,7 +33,7 @@ class PerfilRepositoryImpl(
                 miembroDesde = if (account.createdAt.length >= 10) account.createdAt.take(10) else "Reciente",
                 puntajeTotal = account.totalScore.toString(),
                 monedas = account.coins.toString(),
-                articuloEquipado = "Ninguno"
+                articuloEquipado = equippedName
             )
             cacheManager.saveProfile(mapped)
             mapped

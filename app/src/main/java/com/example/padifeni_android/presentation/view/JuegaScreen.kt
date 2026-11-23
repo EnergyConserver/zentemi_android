@@ -79,7 +79,7 @@ fun JuegaScreen(
                                     text = "Juega",
                                     fontSize = 22.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF4C18C9)
+                                    color = Color(0xFFBFA8FF)
                                 )
                             }
                             Image(
