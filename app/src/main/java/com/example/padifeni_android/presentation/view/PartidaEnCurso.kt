@@ -115,7 +115,6 @@ fun PartidaEnCursoScreen(
                             horizontalAlignment = Alignment.End,
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            // Tu tarjeta de puntuación dinámica
                             Card(
                                 shape = RoundedCornerShape(16.dp),
                                 colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -146,7 +145,6 @@ fun PartidaEnCursoScreen(
                                 }
                             }
 
-                            // Renderizado dinámico del ranking recibido
                             state.ranking.forEach { player ->
                                 PuestoRankingItem(
                                     puesto = player.puesto.toString(),
@@ -160,7 +158,6 @@ fun PartidaEnCursoScreen(
 
                     Spacer(modifier = Modifier.height(24.dp))
 
-                    // Feedback visual de respuesta
                     if (feedback != null) {
                         Text(
                             text = feedback,
@@ -171,7 +168,7 @@ fun PartidaEnCursoScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                     }
 
-                    // Círculo central con signo de interrogación (Al presionarlo reproduce el audio del servidor)
+                    // Círculo central con signo de interrogación
                     Box(
                         modifier = Modifier
                             .size(130.dp)
@@ -184,6 +181,20 @@ fun PartidaEnCursoScreen(
                             fontSize = 64.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Disparador temporal para probar la pantalla final antes de conectar el temporizador real
+                    TextButton(
+                        onClick = { navController.navigate("partida_terminada") }
+                    ) {
+                        Text(
+                            text = "Ver resultados (simular fin)",
+                            color = Color(0xFF6D28D9),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -258,7 +269,6 @@ fun PartidaEnCursoScreen(
     }
 }
 
-// Componente auxiliar reutilizable para los puestos del ranking
 @Composable
 fun PuestoRankingItem(puesto: String, nombre: String, puntos: String, colorPuesto: Color) {
     Card(

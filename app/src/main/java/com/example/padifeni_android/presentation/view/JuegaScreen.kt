@@ -176,7 +176,6 @@ fun JuegaScreen(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         fila.forEach { categoria ->
-                                            // Verifica si esta categoría está contenida en la lista seleccionada
                                             val seleccionada = criterios.categoriasSeleccionadas.contains(categoria)
                                             FilterChip(
                                                 selected = seleccionada,
@@ -195,7 +194,6 @@ fun JuegaScreen(
                                     }
                                 }
 
-                                // Mensaje de error si intenta crear partida sin seleccionar ninguna sección
                                 if (errorSecciones) {
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
@@ -208,12 +206,12 @@ fun JuegaScreen(
                             }
                         }
 
-                        // BOTÓN CREAR PARTIDA
+                        // BOTÓN CREAR PARTIDA -> Entra a Sala de Espera como HOST (true)
                         item {
                             Button(
                                 onClick = {
                                     viewModel.crearPartidaEnBackend { pinSala ->
-                                        navController.navigate("partida_en_curso/$pinSala")
+                                        navController.navigate("sala_espera/$pinSala/true")
                                     }
                                 },
                                 modifier = Modifier
@@ -251,8 +249,11 @@ fun JuegaScreen(
                             }
                         }
 
-                        // SECCIÓN: UNIRSE A UNA PARTIDA
+                        // SECCIÓN: UNIRSE A UNA PARTIDA -> Entra a Sala de Espera como JUGADOR (false)
                         item {
+                            val pinLimpio = codigoJuego.trim()
+                            val pinListo = pinLimpio.length == 6
+
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                                 modifier = Modifier.padding(bottom = 32.dp)
@@ -266,9 +267,10 @@ fun JuegaScreen(
 
                                 OutlinedTextField(
                                     value = codigoJuego,
-                                    onValueChange = {
-                                        codigoJuego = it
-                                        if (it.isNotBlank()) codigoError = false
+                                    onValueChange = { nuevoTexto ->
+                                        val filtrado = nuevoTexto.uppercase().take(6)
+                                        codigoJuego = filtrado
+                                        if (filtrado.length == 6) codigoError = false
                                     },
                                     placeholder = {
                                         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -280,6 +282,7 @@ fun JuegaScreen(
                                             )
                                         }
                                     },
+                                    singleLine = true,
                                     isError = codigoError,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -298,15 +301,23 @@ fun JuegaScreen(
 
                                 Button(
                                     onClick = {
-                                        codigoError = codigoJuego.isBlank()
-                                        if (!codigoError) {
-                                            navController.navigate("partida_en_curso/$codigoJuego")
+                                        if (pinListo) {
+                                            codigoError = false
+                                            navController.navigate("sala_espera/$pinLimpio/false")
+                                        } else {
+                                            codigoError = true
                                         }
                                     },
+                                    enabled = pinListo,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(55.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB4A5EE)),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (pinListo) Color(0xFF7C3AED) else Color(0xFFB4A5EE),
+                                        disabledContainerColor = Color(0xFFB4A5EE),
+                                        contentColor = Color.White,
+                                        disabledContentColor = Color.White.copy(alpha = 0.85f)
+                                    ),
                                     shape = RoundedCornerShape(16.dp)
                                 ) {
                                     Text(

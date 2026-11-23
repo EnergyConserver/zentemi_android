@@ -23,6 +23,7 @@ import com.example.padifeni_android.data.repository.AprendeRepositoryImpl
 import com.example.padifeni_android.data.repository.PartidaRepositoryImpl
 import com.example.padifeni_android.data.repository.PerfilRepositoryImpl
 import com.example.padifeni_android.data.repository.TiendaRepositoryImpl
+import com.example.padifeni_android.domain.model.RankingPlayer
 import com.example.padifeni_android.domain.usecase.GetAprendeFilterDataUseCase
 import com.example.padifeni_android.domain.usecase.GetPartidaDataUseCase
 import com.example.padifeni_android.domain.usecase.GetPerfilDataUseCase
@@ -33,7 +34,9 @@ import com.example.padifeni_android.presentation.view.CrearCuentaScreen
 import com.example.padifeni_android.presentation.view.IniciarSesionScreen
 import com.example.padifeni_android.presentation.view.JuegaScreen
 import com.example.padifeni_android.presentation.view.PartidaEnCursoScreen
+import com.example.padifeni_android.presentation.view.PartidaTerminadaScreen
 import com.example.padifeni_android.presentation.view.PerfilScreen
+import com.example.padifeni_android.presentation.view.SalaEsperaScreen
 import com.example.padifeni_android.presentation.view.TiendaScreen
 import com.example.padifeni_android.presentation.viewmodel.AprendeViewModel
 import com.example.padifeni_android.presentation.viewmodel.CrearPartidaViewModel
@@ -154,6 +157,7 @@ class MainActivity : ComponentActivity() {
                         }
                     )
                 }
+
                 composable("crear_cuenta") {
                     val localDataSource = AuthLocalDataSource(applicationContext)
 
@@ -183,6 +187,7 @@ class MainActivity : ComponentActivity() {
                         }
                     )
                 }
+
                 composable("aprende") {
                     AprendeScreen(
                         navController = navController,
@@ -191,12 +196,14 @@ class MainActivity : ComponentActivity() {
                         onFabClick = { navController.navigate("aprende_filtro") }
                     )
                 }
+
                 composable("aprende_filtro") {
                     AprendeFiltroScreen(
                         viewModel = aprendeViewModel,
                         navController = navController
                     )
                 }
+
                 composable("juega") {
                     val viewModel: CrearPartidaViewModel = viewModel(
                         factory = object : ViewModelProvider.Factory {
@@ -207,8 +214,29 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     )
-                    JuegaScreen(navController = navController, viewModel = viewModel)
+                    JuegaScreen(
+                        navController = navController,
+                        viewModel = viewModel
+                    )
                 }
+
+                composable("sala_espera/{pin}/{esHost}") { backStackEntry ->
+                    val pin = backStackEntry.arguments?.getString("pin") ?: ""
+                    val esHost = backStackEntry.arguments?.getString("esHost")?.toBoolean() ?: false
+
+                    SalaEsperaScreen(
+                        navController = navController,
+                        pinSala = pin,
+                        esHost = esHost,
+                        onIniciarPartida = {
+                            navController.navigate("partida_en_curso/$pin")
+                        },
+                        onSalirSala = {
+                            navController.popBackStack("juega", inclusive = false)
+                        }
+                    )
+                }
+
                 composable("partida_en_curso/{pin}") { backStackEntry ->
                     val pin = backStackEntry.arguments?.getString("pin") ?: ""
 
@@ -229,12 +257,33 @@ class MainActivity : ComponentActivity() {
                         viewModel = viewModel
                     )
                 }
+
+                composable("partida_terminada") {
+                    PartidaTerminadaScreen(
+                        puntuacionFinal = 6932,
+                        ranking = listOf(
+                            RankingPlayer(
+                                puesto = 1,
+                                nombre = "7F600642",
+                                puntos = 6932,
+                                esUsuario = true
+                            )
+                        ),
+                        onVolverAJuega = {
+                            navController.navigate("juega") {
+                                popUpTo("juega") { inclusive = true }
+                            }
+                        }
+                    )
+                }
+
                 composable("tienda") {
                     TiendaScreen(
                         viewModel = tiendaViewModel,
                         navController = navController
                     )
                 }
+
                 composable("perfil") {
                     PerfilScreen(
                         viewModel = perfilViewModel,
