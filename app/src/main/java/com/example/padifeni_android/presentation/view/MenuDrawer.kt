@@ -40,6 +40,7 @@ fun MenuDrawer(
     currentRoute: String,
     navController: NavController,
     onDismiss: () -> Unit,
+    onBeforeNavigate: () -> Unit = {}
 ) {
     val coroutineScope = rememberCoroutineScope()
 

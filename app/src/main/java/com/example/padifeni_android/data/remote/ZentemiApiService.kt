@@ -29,7 +29,7 @@ data class LearningItemDto(
 data class CreateGameSessionRequest(
     @SerializedName("host_id") val hostId: String,
     val difficulty: String,
-    val section: String
+    @SerializedName("selected_sections") val selectedSections: List<String>
 )
 
 data class CreateGameSessionResponse(

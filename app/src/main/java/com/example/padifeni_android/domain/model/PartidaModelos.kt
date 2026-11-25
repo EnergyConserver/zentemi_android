@@ -1,39 +1,72 @@
 package com.example.padifeni_android.domain.model
 
-// 1. Estado global de la partida que incluye el tiempo, tus puntos, el ranking y las cartas actuales
-data class PartidaState(
-    val tiempoRestante: String = "20:10",
-    val tusPuntos: Int = 100,
-    val audioUrl: String? = null,
-    val ranking: List<RankingPlayer> = emptyList(),
-    val opcionesCartas: List<CartaOpcion> = emptyList()
+import androidx.annotation.DrawableRes
+import androidx.annotation.RawRes
+
+enum class ModalidadContenido {
+    TEXT,
+    IMAGE,
+    AUDIO;
+
+    companion object {
+        fun fromBackend(type: String): ModalidadContenido = when (type.trim().lowercase()) {
+            "image" -> IMAGE
+            "audio" -> AUDIO
+            else -> TEXT
+        }
+    }
+}
+
+data class PreguntaActual(
+    val content: String,
+    val modalidad: ModalidadContenido,
+    @DrawableRes val imageRes: Int? = null,
+    @RawRes val audioRes: Int? = null
 )
 
-// 2. Modelo para los puestos de la tabla de posiciones
+data class CartaOpcion(
+    val id: String,
+    val content: String,
+    val modalidad: ModalidadContenido,
+    @DrawableRes val imageRes: Int? = null,
+    @RawRes val audioRes: Int? = null
+)
+
 data class RankingPlayer(
     val puesto: Int,
+    val playerId: String,
     val nombre: String,
     val puntos: Int,
     val esUsuario: Boolean = false
 )
 
-// 3. Modelo para las cartas de opción disponibles en la mesa
-data class CartaOpcion(
-    val id: Int,
-    val texto: String,
-    val imageRes: Int? = null,
-    val esCorrecta: Boolean = false
-)
+enum class EstadoFlujoJuego {
+    CONFIGURACION,
+    SALA_ESPERA,
+    EN_CURSO,
+    TERMINADA
+}
 
-data class SalaEsperaState(
-    val pin: String = "",
+data class PartidaState(
+    val flujo: EstadoFlujoJuego = EstadoFlujoJuego.CONFIGURACION,
+    val sessionId: String = "",
+    val joinCode: String = "",
     val esHost: Boolean = false,
-    val estadoConexion: String = "connected",
-    val jugadoresConectados: Int = 1
-)
-
-data class ResultadoPartida(
-    val puntuacionFinal: Int = 0,
-    val posicionFinal: Int = 1,
-    val rankingFinal: List<RankingPlayer> = emptyList()
+    val estadoConexion: String = "Desconectado",
+    val jugadoresConectados: Int = 0,
+    val rondaActual: Int = 0,
+    val totalRondas: Int = 0,
+    val segundosRestantes: Int = 0,
+    val tusPuntos: Int = 0,
+    val pregunta: PreguntaActual? = null,
+    val opcionesCartas: List<CartaOpcion> = emptyList(),
+    val cartaSeleccionadaId: String? = null,
+    val yaRespondioRonda: Boolean = false,
+    val ultimaRespuestaCorrecta: Boolean? = null,
+    val puntosGanadosRonda: Int = 0,
+    val equippedCardRes: Int? = null,
+    val audioReproduciendoseId: String? = null,
+    val rankingFinal: List<RankingPlayer> = emptyList(),
+    val isLoading: Boolean = false,
+    val errorMensaje: String? = null
 )

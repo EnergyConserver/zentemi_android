@@ -18,16 +18,17 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.padifeni_android.R
 import com.example.padifeni_android.presentation.viewmodel.CrearPartidaViewModel
+import com.example.padifeni_android.presentation.viewmodel.JuegaSessionViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JuegaScreen(
     navController: NavController,
-    viewModel: CrearPartidaViewModel
+    viewModel: JuegaSessionViewModel
 ) {
     val criterios = viewModel.criterios.value
     val opcionesBackend = viewModel.opcionesBackend.value
-    val isLoading = viewModel.isLoading.value
+    val state = viewModel.state.value
     val errorSecciones = viewModel.errorSecciones.value
 
     var codigoJuego by remember { mutableStateOf("") }
@@ -94,7 +95,7 @@ fun JuegaScreen(
                     }
                 }
 
-                if (isLoading) {
+                if (state.isLoading) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -210,8 +211,8 @@ fun JuegaScreen(
                         item {
                             Button(
                                 onClick = {
-                                    viewModel.crearPartidaEnBackend { pinSala ->
-                                        navController.navigate("sala_espera/$pinSala/true")
+                                    viewModel.crearPartida {
+                                        navController.navigate("sala_espera")
                                     }
                                 },
                                 modifier = Modifier
@@ -303,7 +304,9 @@ fun JuegaScreen(
                                     onClick = {
                                         if (pinListo) {
                                             codigoError = false
-                                            navController.navigate("sala_espera/$pinLimpio/false")
+                                            viewModel.unirseAPartida(pinLimpio) {
+                                                navController.navigate("sala_espera")
+                                            }
                                         } else {
                                             codigoError = true
                                         }

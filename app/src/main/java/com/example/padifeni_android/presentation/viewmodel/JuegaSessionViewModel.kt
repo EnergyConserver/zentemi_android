@@ -1,0 +1,481 @@
+package com.example.padifeni_android.presentation.viewmodel
+
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.padifeni_android.data.local.LocalAudioPlayer
+import com.example.padifeni_android.data.local.LocalMediaRepository
+import com.example.padifeni_android.data.remote.SupabaseClientInstance
+import com.example.padifeni_android.data.remote.ZentemiApiService
+import com.example.padifeni_android.data.remote.game.GameSocketEvent
+import com.example.padifeni_android.data.remote.game.GameWebSocketClient
+import com.example.padifeni_android.data.remote.game.WSAnswerPayload
+import com.example.padifeni_android.data.remote.game.WSAnswerResultPayload
+import com.example.padifeni_android.data.remote.game.WSGameEndedPayload
+import com.example.padifeni_android.data.remote.game.WSQuestionPayload
+import com.example.padifeni_android.data.remote.game.WSRoundPayload
+import com.example.padifeni_android.data.remote.game.WSStateSyncPayload
+import com.example.padifeni_android.data.repository.PartidaRepositoryImpl
+import com.example.padifeni_android.data.repository.TiendaRepositoryImpl
+import com.example.padifeni_android.domain.model.CartaOpcion
+import com.example.padifeni_android.domain.model.CriteriosPartida
+import com.example.padifeni_android.domain.model.EstadoFlujoJuego
+import com.example.padifeni_android.domain.model.ModalidadContenido
+import com.example.padifeni_android.domain.model.OpcionesCreacionPartida
+import com.example.padifeni_android.domain.model.PartidaState
+import com.example.padifeni_android.domain.model.PreguntaActual
+import com.example.padifeni_android.domain.model.RankingPlayer
+import io.github.jan.supabase.auth.auth
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.time.Duration
+import java.time.Instant
+
+class JuegaSessionViewModel(
+    private val repository: PartidaRepositoryImpl,
+    private val apiService: ZentemiApiService,
+    private val mediaRepository: LocalMediaRepository,
+    private val audioPlayer: LocalAudioPlayer,
+    private val tiendaRepository: TiendaRepositoryImpl,
+    private val socketClient: GameWebSocketClient = GameWebSocketClient()
+) : ViewModel() {
+
+    private val _criterios = mutableStateOf(CriteriosPartida())
+    val criterios: State<CriteriosPartida> = _criterios
+
+    private val _opcionesBackend = mutableStateOf(OpcionesCreacionPartida())
+    val opcionesBackend: State<OpcionesCreacionPartida> = _opcionesBackend
+
+    private val _errorSecciones = mutableStateOf(false)
+    val errorSecciones: State<Boolean> = _errorSecciones
+
+    private val _state = mutableStateOf(PartidaState())
+    val state: State<PartidaState> = _state
+
+    private var currentUserId: String = ""
+    private var currentUserName: String = "Tú"
+    private var timerJob: Job? = null
+
+    init {
+        cargarOpcionesIniciales()
+        observarAudio()
+        observarEventosSocket()
+        cargarIdentidadUsuario()
+    }
+
+    fun cargarTarjetaEquipada(forceRefresh: Boolean = false) {
+        viewModelScope.launch {
+            val resId = tiendaRepository.getEquippedCardDrawableRes(forceRefresh)
+            _state.value = _state.value.copy(equippedCardRes = resId)
+        }
+    }
+
+    private fun cargarOpcionesIniciales() {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(isLoading = true, errorMensaje = null)
+            try {
+                val opciones = repository.getOpcionesCreacionPartida()
+                _opcionesBackend.value = opciones
+                if (opciones.dificultades.isNotEmpty() && _criterios.value.dificultad.isBlank()) {
+                    _criterios.value = _criterios.value.copy(dificultad = opciones.dificultades.first())
+                }
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(
+                    errorMensaje = e.message ?: "No se pudieron cargar las opciones de partida."
+                )
+            } finally {
+                _state.value = _state.value.copy(isLoading = false)
+            }
+        }
+    }
+
+    private fun cargarIdentidadUsuario() {
+        viewModelScope.launch {
+            val authUser = SupabaseClientInstance.client.auth.currentSessionOrNull()?.user
+            currentUserId = authUser?.id.orEmpty()
+            try {
+                val account = apiService.getAccount()
+                if (account.id.isNotBlank()) {
+                    currentUserId = account.id
+                }
+                if (!account.name.isNullOrBlank()) {
+                    currentUserName = account.name
+                }
+            } catch (_: Exception) {
+                // Si falla getAccount(), se mantiene el id de sesión de Supabase.
+            }
+        }
+    }
+
+    private fun observarAudio() {
+        viewModelScope.launch {
+            audioPlayer.playingKey.collect { key ->
+                _state.value = _state.value.copy(audioReproduciendoseId = key)
+            }
+        }
+    }
+
+    private fun observarEventosSocket() {
+        viewModelScope.launch {
+            socketClient.events.collect { event ->
+                when (event) {
+                    is GameSocketEvent.Connecting -> {
+                        _state.value = _state.value.copy(estadoConexion = "Conectando...", errorMensaje = null)
+                    }
+                    is GameSocketEvent.Connected -> {
+                        val payload = event.payload
+                        val nextFlujo = if (payload.status == "in_progress") {
+                            EstadoFlujoJuego.EN_CURSO
+                        } else {
+                            EstadoFlujoJuego.SALA_ESPERA
+                        }
+                        _state.value = _state.value.copy(
+                            sessionId = payload.sessionId,
+                            joinCode = payload.joinCode,
+                            estadoConexion = "connected",
+                            jugadoresConectados = maxOf(_state.value.jugadoresConectados, 1),
+                            flujo = nextFlujo
+                        )
+                    }
+                    is GameSocketEvent.PlayerJoined -> {
+                        _state.value = _state.value.copy(
+                            jugadoresConectados = event.payload.playerCount
+                        )
+                    }
+                    is GameSocketEvent.PlayerDisconnected -> {
+                        val nuevoConteo = maxOf(1, _state.value.jugadoresConectados - 1)
+                        _state.value = _state.value.copy(jugadoresConectados = nuevoConteo)
+                    }
+                    is GameSocketEvent.RoundStarted -> {
+                        aplicarRonda(event.payload)
+                    }
+                    is GameSocketEvent.AnswerResult -> {
+                        aplicarResultadoRespuesta(event.payload)
+                    }
+                    is GameSocketEvent.StateSync -> {
+                        aplicarStateSync(event.payload)
+                    }
+                    is GameSocketEvent.GameEnded -> {
+                        aplicarFinPartida(event.payload)
+                    }
+                    is GameSocketEvent.Error -> {
+                        _state.value = _state.value.copy(
+                            isLoading = false,
+                            errorMensaje = event.message
+                        )
+                    }
+                    is GameSocketEvent.Disconnected -> {
+                        if (_state.value.flujo != EstadoFlujoJuego.TERMINADA) {
+                            _state.value = _state.value.copy(estadoConexion = "Desconectado")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fun actualizarDificultad(dificultad: String) {
+        _criterios.value = _criterios.value.copy(dificultad = dificultad)
+    }
+
+    fun toggleCategoria(categoria: String) {
+        val actual = _criterios.value.categoriasSeleccionadas.toMutableList()
+        if (categoria.equals("Todas", ignoreCase = true)) {
+            if (actual.any { it.equals("Todas", ignoreCase = true) }) {
+                actual.clear()
+            } else {
+                actual.clear()
+                actual.add("Todas")
+            }
+        } else {
+            actual.removeAll { it.equals("Todas", ignoreCase = true) }
+            if (actual.contains(categoria)) {
+                actual.remove(categoria)
+            } else {
+                actual.add(categoria)
+            }
+        }
+
+        _criterios.value = _criterios.value.copy(categoriasSeleccionadas = actual)
+        if (actual.isNotEmpty()) {
+            _errorSecciones.value = false
+        }
+    }
+
+    fun crearPartida(onSuccess: () -> Unit) {
+        if (_criterios.value.categoriasSeleccionadas.isEmpty()) {
+            _errorSecciones.value = true
+            return
+        }
+
+        viewModelScope.launch {
+            _state.value = _state.value.copy(isLoading = true, errorMensaje = null)
+            try {
+                if (currentUserId.isBlank()) {
+                    cargarIdentidadUsuario()
+                }
+                val hostId = currentUserId.ifBlank {
+                    SupabaseClientInstance.client.auth.currentSessionOrNull()?.user?.id.orEmpty()
+                }
+                val created = repository.crearPartida(hostId = hostId, criterios = _criterios.value)
+
+                _state.value = _state.value.copy(
+                    sessionId = created.sessionId,
+                    joinCode = created.joinCode.uppercase(),
+                    esHost = true,
+                    jugadoresConectados = 1,
+                    flujo = EstadoFlujoJuego.SALA_ESPERA,
+                    isLoading = false
+                )
+
+                socketClient.connect(joinCode = created.joinCode.uppercase(), playerId = hostId)
+                onSuccess()
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(
+                    isLoading = false,
+                    errorMensaje = e.message ?: "No se pudo crear la partida."
+                )
+            }
+        }
+    }
+
+    fun unirseAPartida(pinLimpio: String, onSuccess: () -> Unit) {
+        val codigo = pinLimpio.trim().uppercase()
+        if (codigo.length != 6) return
+
+        viewModelScope.launch {
+            _state.value = _state.value.copy(isLoading = true, errorMensaje = null)
+            try {
+                if (currentUserId.isBlank()) {
+                    cargarIdentidadUsuario()
+                }
+                val playerId = currentUserId.ifBlank {
+                    SupabaseClientInstance.client.auth.currentSessionOrNull()?.user?.id.orEmpty()
+                }
+
+                _state.value = _state.value.copy(
+                    joinCode = codigo,
+                    esHost = false,
+                    jugadoresConectados = 1,
+                    flujo = EstadoFlujoJuego.SALA_ESPERA,
+                    isLoading = false
+                )
+
+                socketClient.connect(joinCode = codigo, playerId = playerId)
+                onSuccess()
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(
+                    isLoading = false,
+                    errorMensaje = e.message ?: "No se pudo unir a la partida."
+                )
+            }
+        }
+    }
+
+    fun iniciarPartida() {
+        if (!_state.value.esHost) return
+        val enviado = socketClient.sendStartGame()
+        if (!enviado) {
+            _state.value = _state.value.copy(errorMensaje = "No se pudo enviar la orden de iniciar partida.")
+        }
+    }
+
+    fun seleccionarYEnviarRespuesta(answerId: String) {
+        val actual = _state.value
+        if (actual.yaRespondioRonda || actual.flujo != EstadoFlujoJuego.EN_CURSO) return
+
+        audioPlayer.stop()
+        _state.value = actual.copy(
+            cartaSeleccionadaId = answerId,
+            yaRespondioRonda = true,
+            errorMensaje = null
+        )
+
+        val enviado = socketClient.sendSubmitAnswer(answerId)
+        if (!enviado) {
+            _state.value = _state.value.copy(
+                yaRespondioRonda = false,
+                cartaSeleccionadaId = null,
+                errorMensaje = "No se pudo enviar la respuesta. Revisa tu conexión."
+            )
+        }
+    }
+
+    fun toggleAudioPregunta() {
+        val pregunta = _state.value.pregunta ?: return
+        if (pregunta.modalidad != ModalidadContenido.AUDIO) return
+        if (pregunta.audioRes != null) {
+            audioPlayer.toggleByResId("question", pregunta.audioRes)
+        } else {
+            audioPlayer.toggleByUuid("question", pregunta.content)
+        }
+    }
+
+    fun toggleAudioCarta(carta: CartaOpcion) {
+        if (carta.modalidad != ModalidadContenido.AUDIO) return
+        if (carta.audioRes != null) {
+            audioPlayer.toggleByResId(carta.id, carta.audioRes)
+        } else {
+            audioPlayer.toggleByUuid(carta.id, carta.content)
+        }
+    }
+
+    private fun aplicarRonda(round: WSRoundPayload) {
+        audioPlayer.stop()
+        val preguntaMapped = mapPregunta(round.question)
+        val cartasMapped = round.answers.map { mapCarta(it) }
+        val segundos = calcularSegundosRestantes(round.serverNow, round.roundEndsAt)
+
+        _state.value = _state.value.copy(
+            sessionId = round.sessionId,
+            flujo = EstadoFlujoJuego.EN_CURSO,
+            rondaActual = round.currentRoundNumber,
+            totalRondas = round.totalRounds,
+            segundosRestantes = segundos,
+            pregunta = preguntaMapped,
+            opcionesCartas = cartasMapped,
+            cartaSeleccionadaId = null,
+            yaRespondioRonda = false,
+            ultimaRespuestaCorrecta = null,
+            puntosGanadosRonda = 0,
+            errorMensaje = null
+        )
+
+        iniciarTemporizador(segundos)
+    }
+
+    private fun aplicarStateSync(sync: WSStateSyncPayload) {
+        audioPlayer.stop()
+        val flujo = when (sync.status) {
+            "in_progress" -> EstadoFlujoJuego.EN_CURSO
+            "finished" -> EstadoFlujoJuego.TERMINADA
+            else -> EstadoFlujoJuego.SALA_ESPERA
+        }
+
+        val preguntaMapped = sync.question?.let { mapPregunta(it) }
+        val cartasMapped = sync.answers?.map { mapCarta(it) }.orEmpty()
+        val segundos = if (sync.roundEndsAt != null) {
+            calcularSegundosRestantes(sync.serverNow, sync.roundEndsAt)
+        } else {
+            0
+        }
+
+        _state.value = _state.value.copy(
+            sessionId = sync.sessionId,
+            flujo = flujo,
+            rondaActual = sync.currentRoundNumber,
+            totalRondas = sync.totalRounds,
+            segundosRestantes = segundos,
+            tusPuntos = sync.totalScore,
+            pregunta = preguntaMapped,
+            opcionesCartas = cartasMapped,
+            yaRespondioRonda = sync.alreadyAnswered
+        )
+
+        if (flujo == EstadoFlujoJuego.EN_CURSO && segundos > 0) {
+            iniciarTemporizador(segundos)
+        }
+    }
+
+    private fun aplicarResultadoRespuesta(result: WSAnswerResultPayload) {
+        _state.value = _state.value.copy(
+            tusPuntos = result.totalScore,
+            ultimaRespuestaCorrecta = result.correct,
+            puntosGanadosRonda = result.pointsAwarded
+        )
+    }
+
+    private fun aplicarFinPartida(ended: WSGameEndedPayload) {
+        timerJob?.cancel()
+        audioPlayer.stop()
+
+        val ranking = ended.leaderboard
+            .sortedByDescending { it.score }
+            .mapIndexed { index, entry ->
+                val esMio = currentUserId.isNotBlank() &&
+                        entry.playerId.equals(currentUserId, ignoreCase = true)
+                RankingPlayer(
+                    puesto = index + 1,
+                    playerId = entry.playerId,
+                    nombre = if (esMio) currentUserName else "Jugador ${index + 1}",
+                    puntos = entry.score,
+                    esUsuario = esMio
+                )
+            }
+
+        val puntuacionUsuario = ranking.firstOrNull { it.esUsuario }?.puntos ?: _state.value.tusPuntos
+
+        _state.value = _state.value.copy(
+            flujo = EstadoFlujoJuego.TERMINADA,
+            tusPuntos = puntuacionUsuario,
+            rankingFinal = ranking
+        )
+    }
+
+    private fun mapPregunta(q: WSQuestionPayload): PreguntaActual {
+        val modalidad = ModalidadContenido.fromBackend(q.type)
+        return PreguntaActual(
+            content = q.content,
+            modalidad = modalidad,
+            imageRes = if (modalidad == ModalidadContenido.IMAGE) mediaRepository.imageId(q.content) else null,
+            audioRes = if (modalidad == ModalidadContenido.AUDIO) mediaRepository.audioId(q.content) else null
+        )
+    }
+
+    private fun mapCarta(a: WSAnswerPayload): CartaOpcion {
+        val modalidad = ModalidadContenido.fromBackend(a.type)
+        return CartaOpcion(
+            id = a.id,
+            content = a.content,
+            modalidad = modalidad,
+            imageRes = if (modalidad == ModalidadContenido.IMAGE) mediaRepository.imageId(a.content) else null,
+            audioRes = if (modalidad == ModalidadContenido.AUDIO) mediaRepository.audioId(a.content) else null
+        )
+    }
+
+    private fun calcularSegundosRestantes(serverNowIso: String, roundEndsAtIso: String): Int {
+        return try {
+            val now = Instant.parse(serverNowIso)
+            val ends = Instant.parse(roundEndsAtIso)
+            Duration.between(now, ends).seconds.toInt().coerceAtLeast(0)
+        } catch (_: Exception) {
+            0
+        }
+    }
+
+    private fun iniciarTemporizador(segundosIniciales: Int) {
+        timerJob?.cancel()
+        timerJob = viewModelScope.launch {
+            var restante = segundosIniciales
+            while (restante > 0) {
+                delay(1000L)
+                restante = (restante - 1).coerceAtLeast(0)
+                _state.value = _state.value.copy(segundosRestantes = restante)
+            }
+        }
+    }
+
+    fun limpiarError() {
+        _state.value = _state.value.copy(errorMensaje = null)
+    }
+
+    fun salirDePartida() {
+        timerJob?.cancel()
+        audioPlayer.stop()
+        socketClient.disconnect()
+        val criteriosActuales = _criterios.value
+        val opcionesActuales = _opcionesBackend.value
+        _state.value = PartidaState(flujo = EstadoFlujoJuego.CONFIGURACION)
+        _criterios.value = criteriosActuales
+        _opcionesBackend.value = opcionesActuales
+    }
+
+    override fun onCleared() {
+        timerJob?.cancel()
+        audioPlayer.release()
+        socketClient.disconnect()
+        super.onCleared()
+    }
+}

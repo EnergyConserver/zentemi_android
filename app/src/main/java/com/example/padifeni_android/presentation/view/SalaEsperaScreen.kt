@@ -1,6 +1,6 @@
 package com.example.padifeni_android.presentation.view
 
-import androidx.compose.foundation.BorderStroke
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -13,22 +13,29 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.padifeni_android.R
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SalaEsperaScreen(
     navController: NavController,
     pinSala: String,
     esHost: Boolean,
-    jugadoresConectados: Int = 1,
-    estadoConexion: String = "connected",
+    jugadoresConectados: Int,
+    estadoConexion: String,
     onIniciarPartida: () -> Unit,
     onSalirSala: () -> Unit
 ) {
     val isMenuOpen = remember { mutableStateOf(false) }
+
+    BackHandler {
+        onSalirSala()
+        navController.popBackStack("juega", inclusive = false)
+    }
 
     Box(
         modifier = Modifier
@@ -40,11 +47,11 @@ fun SalaEsperaScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
         ) {
-            // Barra superior igual a JuegaScreen
+            // 1. BARRA SUPERIOR
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = Color.White,
-                shadowElevation = 12.dp,
+                shadowElevation = 8.dp,
                 shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
             ) {
                 Row(
@@ -64,7 +71,7 @@ fun SalaEsperaScreen(
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Juega",
+                            text = "Sala de espera",
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFFBFA8FF)
@@ -74,107 +81,118 @@ fun SalaEsperaScreen(
                         painter = painterResource(id = R.drawable.ic_logo_name),
                         contentDescription = "Logo",
                         modifier = Modifier
-                            .width(140.dp)
-                            .height(46.dp),
+                            .width(130.dp)
+                            .height(40.dp),
                         contentScale = ContentScale.Fit
                     )
                 }
             }
 
-            Box(
+            // 2. CONTENIDO DEL LOBBY
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 24.dp),
-                contentAlignment = Alignment.Center
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    Text(
+                        text = "Código de sala",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color.Gray
+                    )
+
+                    Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
                     ) {
                         Text(
-                            text = "Sala de espera",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color.Gray
-                        )
-
-                        Text(
-                            text = pinSala.uppercase(),
-                            fontSize = 40.sp,
+                            text = pinSala.ifBlank { "------" },
+                            fontSize = 34.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 4.sp,
-                            color = Color(0xFF6D28D9)
+                            letterSpacing = 6.sp,
+                            color = Color(0xFF4C18C9),
+                            modifier = Modifier.padding(horizontal = 28.dp, vertical = 16.dp)
                         )
+                    }
 
-                        Text(
-                            text = "Conexión: $estadoConexion",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF0D9488)
-                        )
-
-                        val textoJugadores = if (jugadoresConectados == 1) {
+                    Text(
+                        text = if (jugadoresConectados == 1) {
                             "1 jugador conectado"
                         } else {
                             "$jugadoresConectados jugadores conectados"
-                        }
+                        },
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF0D9488)
+                    )
+
+                    Text(
+                        text = "Estado: $estadoConexion",
+                        fontSize = 12.sp,
+                        color = Color.Gray
+                    )
+
+                    if (!esHost) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        CircularProgressIndicator(color = Color(0xFF7C3AED))
                         Text(
-                            text = textoJugadores,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF4C18C9)
+                            text = "Esperando a que el anfitrión inicie la partida...",
+                            fontSize = 14.sp,
+                            color = Color(0xFF4C18C9),
+                            textAlign = TextAlign.Center
                         )
+                    }
+                }
 
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        // SOLO quien creó la sala puede ver el botón de iniciar partida
-                        if (esHost) {
-                            Button(
-                                onClick = onIniciarPartida,
-                                modifier = Modifier
-                                    .fillMaxWidth(0.75f)
-                                    .height(50.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF4C18C9)
-                                )
-                            ) {
-                                Text(
-                                    text = "Iniciar partida",
-                                    color = Color.White,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-
-                        OutlinedButton(
-                            onClick = onSalirSala,
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    if (esHost) {
+                        Button(
+                            onClick = onIniciarPartida,
                             modifier = Modifier
-                                .fillMaxWidth(0.75f)
-                                .height(50.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, Color(0xFF7C3AED)),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = Color.White,
-                                contentColor = Color(0xFF4C18C9)
-                            )
+                                .fillMaxWidth()
+                                .height(55.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED)),
+                            shape = RoundedCornerShape(16.dp)
                         ) {
                             Text(
-                                text = "Salir de la sala",
-                                fontSize = 15.sp,
+                                text = "Iniciar partida",
+                                color = Color.White,
+                                fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            onSalirSala()
+                            navController.popBackStack("juega", inclusive = false)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Text(
+                            text = "Salir de la sala",
+                            color = Color(0xFF4C18C9),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
             }
@@ -184,7 +202,8 @@ fun SalaEsperaScreen(
             MenuDrawer(
                 currentRoute = "juega",
                 navController = navController,
-                onDismiss = { isMenuOpen.value = false }
+                onDismiss = { isMenuOpen.value = false },
+                onBeforeNavigate = onSalirSala
             )
         }
     }

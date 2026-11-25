@@ -84,6 +84,18 @@ class TiendaRepositoryImpl(
             .ifBlank { "Ninguno" }
     }
 
+    suspend fun getEquippedCardDrawableRes(forceRefresh: Boolean = false): Int? {
+        val items = try {
+            getTiendaItems(forceRefresh = forceRefresh)
+        } catch (_: Exception) {
+            emptyList()
+        }
+        val equipped = items.firstOrNull { it.isEquipped } ?: return null
+        val baseName = equipped.asset.substringBeforeLast(".").lowercase()
+        val resId = context.resources.getIdentifier(baseName, "drawable", context.packageName)
+        return if (resId != 0 && resId != R.drawable.ic_logo) resId else null
+    }
+
     private fun StoreItemDto.toDomain(): TiendaItem {
         val baseName = asset.substringBeforeLast(".").lowercase()
         val resId = context.resources.getIdentifier(baseName, "drawable", context.packageName)
