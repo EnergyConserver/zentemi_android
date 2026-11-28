@@ -95,9 +95,11 @@ data class WSStateSyncPayload(
 
 data class WSLeaderboardPlayer(
     @SerializedName("player_id") val playerId: String,
-    val score: Int
+    val score: Int,
+    val name: String? = null,
+    @SerializedName("player_name") val playerName: String? = null,
+    val username: String? = null
 )
-
 data class WSGameEndedPayload(
     @SerializedName("session_id") val sessionId: String,
     @SerializedName("game_duration_ms") val gameDurationMs: Long,

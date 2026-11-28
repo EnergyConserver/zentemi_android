@@ -27,10 +27,12 @@ fun SalaEsperaScreen(
     esHost: Boolean,
     jugadoresConectados: Int,
     estadoConexion: String,
+    errorMensaje: String? = null,
     onIniciarPartida: () -> Unit,
     onSalirSala: () -> Unit
 ) {
     val isMenuOpen = remember { mutableStateOf(false) }
+    val estaConectado = estadoConexion.equals("connected", ignoreCase = true)
 
     BackHandler {
         onSalirSala()
@@ -102,6 +104,25 @@ fun SalaEsperaScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    if (!errorMensaje.isNullOrBlank()) {
+                        Card(
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFEE2E2)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = errorMensaje,
+                                color = Color(0xFFB91C1C),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                            )
+                        }
+                    }
+
                     Text(
                         text = "Código de sala",
                         fontSize = 15.sp,
@@ -162,14 +183,18 @@ fun SalaEsperaScreen(
                     if (esHost) {
                         Button(
                             onClick = onIniciarPartida,
+                            enabled = estaConectado,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(55.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED)),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF7C3AED),
+                                disabledContainerColor = Color(0xFFB4A5EE)
+                            ),
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Text(
-                                text = "Iniciar partida",
+                                text = if (estaConectado) "Iniciar partida" else "Conectando...",
                                 color = Color.White,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold

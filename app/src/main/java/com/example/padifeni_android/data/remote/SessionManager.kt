@@ -1,4 +1,3 @@
-// Archivo: com/example/padifeni_android.data.remote/SessionManager.kt
 package com.example.padifeni_android.data.remote
 
 import io.github.jan.supabase.auth.auth
@@ -11,12 +10,26 @@ object SessionManager {
     }
 
     fun getToken(): String? {
-        // Si no está en memoria, intentamos recuperarlo de la sesión de Supabase de manera global
-        return cachedToken ?: runCatching {
+        val fromSupabase = runCatching {
             kotlinx.coroutines.runBlocking {
-                SupabaseClientInstance.client.auth.loadFromStorage()
-                SupabaseClientInstance.client.auth.currentSessionOrNull()?.accessToken
+                val auth = SupabaseClientInstance.client.auth
+                if (auth.currentSessionOrNull() == null) {
+                    auth.loadFromStorage()
+                }
+                val session = auth.currentSessionOrNull()
+                if (session != null) {
+                    runCatching { auth.refreshCurrentSession() }
+                    auth.currentSessionOrNull()?.accessToken ?: session.accessToken
+                } else {
+                    null
+                }
             }
         }.getOrNull()
+
+        if (!fromSupabase.isNullOrBlank()) {
+            cachedToken = fromSupabase
+            return fromSupabase
+        }
+        return cachedToken
     }
 }

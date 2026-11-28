@@ -17,8 +17,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.padifeni_android.R
-import com.example.padifeni_android.presentation.viewmodel.CrearPartidaViewModel
 import com.example.padifeni_android.presentation.viewmodel.JuegaSessionViewModel
+import java.util.Locale
+
+private const val ALLOWED_PIN_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+private fun roundsForDifficulty(difficulty: String): Int? = when (difficulty.trim().lowercase(Locale.ROOT)) {
+    "easy", "fácil", "facil" -> 20
+    "medium", "medio" -> 30
+    "hard", "difícil", "dificil" -> 40
+    "extreme", "extremo" -> 50
+    else -> null
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -114,6 +124,36 @@ fun JuegaScreen(
                     ) {
                         item {
                             Spacer(modifier = Modifier.height(8.dp))
+
+                            if (!state.errorMensaje.isNullOrBlank()) {
+                                Card(
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFEE2E2)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 12.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = state.errorMensaje,
+                                            color = Color(0xFFB91C1C),
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        TextButton(onClick = { viewModel.limpiarError() }) {
+                                            Text("Cerrar", color = Color(0xFFB91C1C), fontSize = 12.sp)
+                                        }
+                                    }
+                                }
+                            }
+
                             Text(
                                 text = "Crear partida",
                                 fontSize = 20.sp,
@@ -137,10 +177,12 @@ fun JuegaScreen(
                                 ) {
                                     opcionesBackend.dificultades.forEach { nivel ->
                                         val seleccionada = criterios.dificultad == nivel
+                                        val rounds = roundsForDifficulty(nivel)
+                                        val labelText = if (rounds != null) "$nivel · $rounds" else nivel
                                         FilterChip(
                                             selected = seleccionada,
                                             onClick = { viewModel.actualizarDificultad(nivel) },
-                                            label = { Text(text = nivel) },
+                                            label = { Text(text = labelText, fontSize = 12.sp) },
                                             colors = FilterChipDefaults.filterChipColors(
                                                 selectedContainerColor = Color(0xFF7C3AED),
                                                 selectedLabelColor = Color.White,
@@ -269,14 +311,17 @@ fun JuegaScreen(
                                 OutlinedTextField(
                                     value = codigoJuego,
                                     onValueChange = { nuevoTexto ->
-                                        val filtrado = nuevoTexto.uppercase().take(6)
+                                        val filtrado = nuevoTexto
+                                            .uppercase(Locale.ROOT)
+                                            .filter { it in ALLOWED_PIN_CHARS }
+                                            .take(6)
                                         codigoJuego = filtrado
                                         if (filtrado.length == 6) codigoError = false
                                     },
                                     placeholder = {
                                         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                             Text(
-                                                text = "ABC123",
+                                                text = "ABC234",
                                                 color = Color(0xFF9370DB).copy(alpha = 0.6f),
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 18.sp

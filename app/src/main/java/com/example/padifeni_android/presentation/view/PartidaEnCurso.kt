@@ -1,5 +1,6 @@
 package com.example.padifeni_android.presentation.view
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -13,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -20,6 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.navigation.NavController
 import com.example.padifeni_android.R
 import com.example.padifeni_android.domain.model.CartaOpcion
@@ -44,7 +47,7 @@ fun PartidaEnCursoScreen(
     val feedbackTexto = when (state.ultimaRespuestaCorrecta) {
         true -> "¡Correcto! +${state.puntosGanadosRonda} pts"
         false -> "Respuesta incorrecta"
-        null -> if (state.yaRespondioRonda) "Respuesta enviada, esperando ronda..." else null
+        null -> null
     }
 
     Box(
@@ -98,18 +101,41 @@ fun PartidaEnCursoScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             // 2. CONTENIDO PRINCIPAL DE LA PARTIDA
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 20.dp)
+                    .padding(horizontal = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    if (!state.errorMensaje.isNullOrBlank()) {
+                        Card(
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFEE2E2)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 10.dp)
+                        ) {
+                            Text(
+                                text = state.errorMensaje,
+                                color = Color(0xFFB91C1C),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -133,138 +159,125 @@ fun PartidaEnCursoScreen(
                             }
                         }
 
-                        Card(
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                        Column(horizontalAlignment = Alignment.End) {
+                            Card(
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color.White),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .background(Color(0xFF7C3AED), CircleShape),
-                                    contentAlignment = Alignment.Center
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.ic_profile),
-                                        contentDescription = "Avatar",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(18.dp)
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .background(Color(0xFF7C3AED), CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(id = R.drawable.ic_profile),
+                                            contentDescription = "Avatar",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column {
+                                        Text(
+                                            text = "Tú",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            color = Color(0xFF4C18C9)
+                                        )
+                                        Text(
+                                            text = "${state.tusPuntos} puntos",
+                                            fontSize = 12.sp,
+                                            color = Color.Gray
+                                        )
+                                    }
                                 }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Column {
+                            }
+
+                            if (state.yaRespondioRonda) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Color(0xFFEDE9FE)
+                                ) {
                                     Text(
-                                        text = "Tú",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp,
-                                        color = Color(0xFF4C18C9)
-                                    )
-                                    Text(
-                                        text = "${state.tusPuntos} puntos",
-                                        fontSize = 12.sp,
-                                        color = Color.Gray
+                                        text = "Respuesta enviada",
+                                        color = Color(0xFF5B21B6),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                     )
                                 }
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     if (feedbackTexto != null) {
-                        Text(
-                            text = feedbackTexto,
-                            color = when (state.ultimaRespuestaCorrecta) {
-                                true -> Color(0xFF0D9488)
-                                false -> Color(0xFFDC2626)
-                                null -> Color(0xFF7C3AED)
-                            },
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = if (state.ultimaRespuestaCorrecta == true) {
+                                Color(0xFFD1FAE5)
+                            } else {
+                                Color(0xFFFEE2E2)
+                            }
+                        ) {
+                            Text(
+                                text = feedbackTexto,
+                                color = if (state.ultimaRespuestaCorrecta == true) {
+                                    Color(0xFF065F46)
+                                } else {
+                                    Color(0xFF991B1B)
+                                },
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
                     }
 
-                    // ÁREA DE PREGUNTA MULTIMODAL
-                    PreguntaMultimodalView(
+                    // ÁREA DE PREGUNTA MULTIMODAL UNIFICADA EN CÍRCULO (216.dp)
+                    PreguntaCirculoUnificado(
                         pregunta = state.pregunta,
                         estaReproduciendo = state.audioReproduciendoseId == "question",
                         onToggleAudio = { viewModel.toggleAudioPregunta() }
                     )
+                }
 
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    // 3. OPCIONES DE RESPUESTA MULTIMODALES
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 24.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                // 3. ABANICO DE CARTAS DE RESPUESTA (SIN AUDIO EN CARTAS)
+                if (state.pregunta == null || state.opcionesCartas.isEmpty()) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.padding(bottom = 36.dp)
                     ) {
-                        state.opcionesCartas.forEachIndexed { index, carta ->
-                            val esSeleccionada = state.cartaSeleccionadaId == carta.id
-                            val audioActivo = state.audioReproduciendoseId == carta.id
-                            val bordeColor = when {
-                                esSeleccionada && state.ultimaRespuestaCorrecta == true -> Color(0xFF10B981)
-                                esSeleccionada && state.ultimaRespuestaCorrecta == false -> Color(0xFFEF4444)
-                                esSeleccionada -> Color(0xFF7C3AED)
-                                else -> Color.Transparent
-                            }
-
-                            Card(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(185.dp)
-                                    .then(
-                                        if (carta.modalidad != ModalidadContenido.AUDIO && !state.yaRespondioRonda) {
-                                            Modifier.clickable { viewModel.seleccionarYEnviarRespuesta(carta.id) }
-                                        } else {
-                                            Modifier
-                                        }
-                                    ),
-                                shape = RoundedCornerShape(18.dp),
-                                border = if (bordeColor != Color.Transparent) {
-                                    BorderStroke(3.dp, bordeColor)
-                                } else {
-                                    null
-                                },
-                                colors = CardDefaults.cardColors(
-                                    containerColor = when (index) {
-                                        0 -> Color(0xFF1E1B4B)
-                                        1 -> Color(0xFF130F30)
-                                        else -> Color(0xFF0F0C29)
-                                    }
-                                ),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
-                            ) {
-                                Box(modifier = Modifier.fillMaxSize()) {
-                                    if (state.equippedCardRes != null) {
-                                        Image(
-                                            painter = painterResource(id = state.equippedCardRes),
-                                            contentDescription = null,
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentScale = ContentScale.Crop,
-                                            alpha = 0.35f
-                                        )
-                                    }
-
-                                    CartaRespuestaContenido(
-                                        carta = carta,
-                                        audioActivo = audioActivo,
-                                        yaRespondio = state.yaRespondioRonda,
-                                        onToggleAudio = { viewModel.toggleAudioCarta(carta) },
-                                        onSeleccionar = { viewModel.seleccionarYEnviarRespuesta(carta.id) }
-                                    )
-                                }
-                            }
-                        }
+                        CircularProgressIndicator(color = Color(0xFF7C3AED))
+                        Text(
+                            text = "Esperando la siguiente ronda...",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color(0xFF4C18C9)
+                        )
                     }
+                } else {
+                    AbanicoCartasRespuesta(
+                        cartas = state.opcionesCartas,
+                        cartaSeleccionadaId = state.cartaSeleccionadaId,
+                        yaRespondio = state.yaRespondioRonda,
+                        ultimaRespuestaCorrecta = state.ultimaRespuestaCorrecta,
+                        equippedCardRes = state.equippedCardRes ?: R.drawable.morado,
+                        onSeleccionarCarta = { cartaId ->
+                            viewModel.seleccionarYEnviarRespuesta(cartaId)
+                        }
+                    )
                 }
             }
         }
@@ -281,66 +294,70 @@ fun PartidaEnCursoScreen(
 }
 
 @Composable
-private fun PreguntaMultimodalView(
+private fun PreguntaCirculoUnificado(
     pregunta: PreguntaActual?,
     estaReproduciendo: Boolean,
     onToggleAudio: () -> Unit
 ) {
-    if (pregunta == null) {
-        Box(
-            modifier = Modifier
-                .size(130.dp)
-                .background(Color(0xFFC4B5FD), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            CircularProgressIndicator(color = Color.White)
+    Surface(
+        modifier = Modifier.size(216.dp),
+        shape = CircleShape,
+        color = Color.White,
+        shadowElevation = 8.dp,
+        border = BorderStroke(3.dp, Color(0xFFEDE9FE))
+    ) {
+        if (pregunta == null) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                CircularProgressIndicator(color = Color(0xFF7C3AED))
+            }
+            return@Surface
         }
-        return
-    }
 
-    when (pregunta.modalidad) {
-        ModalidadContenido.AUDIO -> {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(
+        when (pregunta.modalidad) {
+            ModalidadContenido.AUDIO -> {
+                Column(
                     modifier = Modifier
-                        .size(120.dp)
+                        .fillMaxSize()
                         .background(
-                            if (estaReproduciendo) Color(0xFF4C18C9) else Color(0xFFC4B5FD),
-                            CircleShape
+                            if (estaReproduciendo) Color(0xFF6D28D9) else Color(0xFFF5F3FF)
                         )
-                        .clickable { onToggleAudio() },
-                    contentAlignment = Alignment.Center
+                        .clickable { onToggleAudio() }
+                        .padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.sound),
-                        contentDescription = "Reproducir audio de pregunta",
-                        tint = Color.White,
-                        modifier = Modifier.size(48.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(72.dp)
+                            .background(
+                                if (estaReproduciendo) Color.White.copy(alpha = 0.22f) else Color(0xFF7C3AED),
+                                CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.sound),
+                            contentDescription = if (estaReproduciendo) "Pausar audio" else "Reproducir audio",
+                            tint = Color.White,
+                            modifier = Modifier.size(36.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = if (estaReproduciendo) "Reproduciendo..." else "Escuchar pregunta",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (estaReproduciendo) Color.White else Color(0xFF4C18C9),
+                        textAlign = TextAlign.Center
                     )
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = if (estaReproduciendo) "Reproduciendo audio..." else "Toca para escuchar",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF4C18C9)
-                )
             }
-        }
 
-        ModalidadContenido.IMAGE -> {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-                modifier = Modifier
-                    .width(170.dp)
-                    .height(145.dp)
-            ) {
+            ModalidadContenido.IMAGE -> {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(10.dp),
+                        .padding(18.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     if (pregunta.imageRes != null) {
@@ -349,42 +366,38 @@ private fun PreguntaMultimodalView(
                             contentDescription = "Imagen de pregunta",
                             modifier = Modifier
                                 .fillMaxSize()
-                                .clip(RoundedCornerShape(14.dp)),
-                            contentScale = ContentScale.Fit
+                                .clip(CircleShape),
+                            contentScale = ContentScale.Crop
                         )
                     } else {
                         Text(
                             text = pregunta.content,
-                            fontSize = 14.sp,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
                             color = Color(0xFF4C18C9),
-                            textAlign = TextAlign.Center
+                            textAlign = TextAlign.Center,
+                            maxLines = 4,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
             }
-        }
 
-        ModalidadContenido.TEXT -> {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 120.dp)
-            ) {
+            ModalidadContenido.TEXT -> {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 24.dp),
+                        .fillMaxSize()
+                        .padding(24.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = pregunta.content,
-                        fontSize = 24.sp,
+                        fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF4C18C9),
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Center,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -393,111 +406,168 @@ private fun PreguntaMultimodalView(
 }
 
 @Composable
-private fun CartaRespuestaContenido(
-    carta: CartaOpcion,
-    audioActivo: Boolean,
+private fun AbanicoCartasRespuesta(
+    cartas: List<CartaOpcion>,
+    cartaSeleccionadaId: String?,
     yaRespondio: Boolean,
-    onToggleAudio: () -> Unit,
-    onSeleccionar: () -> Unit
+    ultimaRespuestaCorrecta: Boolean?,
+    equippedCardRes: Int,
+    onSeleccionarCarta: (String) -> Unit
 ) {
-    when (carta.modalidad) {
-        ModalidadContenido.AUDIO -> {
-            Column(
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 26.dp),
+        horizontalArrangement = Arrangement.spacedBy((-14).dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        cartas.forEachIndexed { index, carta ->
+            val esSeleccionada = cartaSeleccionadaId == carta.id
+            val rotacionBase = when (index) {
+                0 -> -7f
+                1 -> 1.5f
+                else -> 8f
+            }
+            val offsetYBase = when (index) {
+                0 -> 6.dp
+                1 -> (-4).dp
+                else -> 6.dp
+            }
+
+            val scaleAnim by animateFloatAsState(
+                targetValue = if (esSeleccionada) 1.05f else 1f,
+                label = "cardScale"
+            )
+            val translationYAnim by animateFloatAsState(
+                targetValue = if (esSeleccionada) -10f else 0f,
+                label = "cardLift"
+            )
+            val rotationAnim by animateFloatAsState(
+                targetValue = if (esSeleccionada) 0f else rotacionBase,
+                label = "cardRotation"
+            )
+
+            val bordeColor = when {
+                esSeleccionada && ultimaRespuestaCorrecta == true -> Color(0xFF10B981)
+                esSeleccionada && ultimaRespuestaCorrecta == false -> Color(0xFFEF4444)
+                esSeleccionada -> Color.White
+                else -> Color.Transparent
+            }
+
+            Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
+                    .weight(1f)
+                    .height(182.dp)
+                    .offset(y = offsetYBase)
+                    .zIndex(if (esSeleccionada) 10f else index.toFloat())
+                    .graphicsLayer {
+                        scaleX = scaleAnim
+                        scaleY = scaleAnim
+                        translationY = translationYAnim
+                        rotationZ = rotationAnim
+                    }
             ) {
-                IconButton(
-                    onClick = onToggleAudio,
+                Card(
                     modifier = Modifier
-                        .size(48.dp)
-                        .background(
-                            if (audioActivo) Color(0xFF7C3AED) else Color.White.copy(alpha = 0.16f),
-                            CircleShape
+                        .fillMaxSize()
+                        .then(
+                            if (!yaRespondio) {
+                                Modifier.clickable { onSeleccionarCarta(carta.id) }
+                            } else {
+                                Modifier
+                            }
+                        ),
+                    shape = RoundedCornerShape(18.dp),
+                    border = if (bordeColor != Color.Transparent) {
+                        BorderStroke(3.dp, bordeColor)
+                    } else {
+                        null
+                    },
+                    elevation = CardDefaults.cardElevation(
+                        defaultElevation = if (esSeleccionada) 12.dp else 6.dp
+                    )
+                ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        // Tarjeta equipada opaca de fondo
+                        Image(
+                            painter = painterResource(id = equippedCardRes),
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
                         )
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.sound),
-                        contentDescription = "Escuchar opción de audio",
-                        tint = Color.White,
-                        modifier = Modifier.size(24.dp)
-                    )
+
+                        // Contenido permitido: solo IMAGEN o TEXTO (nunca AUDIO)
+                        when (carta.modalidad) {
+                            ModalidadContenido.IMAGE -> {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(10.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (carta.imageRes != null) {
+                                        Image(
+                                            painter = painterResource(id = carta.imageRes),
+                                            contentDescription = carta.content,
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .clip(RoundedCornerShape(12.dp)),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                    } else {
+                                        Text(
+                                            text = carta.content,
+                                            color = Color.White,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 3,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+
+                            ModalidadContenido.TEXT,
+                            ModalidadContenido.AUDIO -> {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 10.dp, vertical = 12.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = carta.content,
+                                        color = Color.White,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 4,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+
+                        if (esSeleccionada) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(8.dp)
+                                    .size(24.dp)
+                                    .background(Color.White, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "✓",
+                                    color = Color(0xFF4C18C9),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        }
+                    }
                 }
-
-                Text(
-                    text = if (audioActivo) "Sonando..." else "Audio",
-                    color = Color.White.copy(alpha = 0.85f),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium
-                )
-
-                Button(
-                    onClick = onSeleccionar,
-                    enabled = !yaRespondio,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(36.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED))
-                ) {
-                    Text(
-                        text = "Elegir",
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        }
-
-        ModalidadContenido.IMAGE -> {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(10.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                if (carta.imageRes != null) {
-                    Image(
-                        painter = painterResource(id = carta.imageRes),
-                        contentDescription = carta.content,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(12.dp)),
-                        contentScale = ContentScale.Crop
-                    )
-                } else {
-                    Text(
-                        text = carta.content,
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        textAlign = TextAlign.Center,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
-
-        ModalidadContenido.TEXT -> {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(12.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = carta.content,
-                    color = Color.White,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
         }
     }

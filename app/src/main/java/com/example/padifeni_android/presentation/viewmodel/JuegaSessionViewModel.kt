@@ -4,6 +4,9 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.padifeni_android.data.game.GameCatalogEntry
+import com.example.padifeni_android.data.game.GameDisplayMediaType
+import com.example.padifeni_android.data.game.GameMultimodalRoundMapper
 import com.example.padifeni_android.data.local.LocalAudioPlayer
 import com.example.padifeni_android.data.local.LocalMediaRepository
 import com.example.padifeni_android.data.remote.SupabaseClientInstance
@@ -16,6 +19,7 @@ import com.example.padifeni_android.data.remote.game.WSGameEndedPayload
 import com.example.padifeni_android.data.remote.game.WSQuestionPayload
 import com.example.padifeni_android.data.remote.game.WSRoundPayload
 import com.example.padifeni_android.data.remote.game.WSStateSyncPayload
+import com.example.padifeni_android.data.repository.AprendeRepositoryImpl
 import com.example.padifeni_android.data.repository.PartidaRepositoryImpl
 import com.example.padifeni_android.data.repository.TiendaRepositoryImpl
 import com.example.padifeni_android.domain.model.CartaOpcion
@@ -39,6 +43,7 @@ class JuegaSessionViewModel(
     private val mediaRepository: LocalMediaRepository,
     private val audioPlayer: LocalAudioPlayer,
     private val tiendaRepository: TiendaRepositoryImpl,
+    private val aprendeRepository: AprendeRepositoryImpl,
     private val socketClient: GameWebSocketClient = GameWebSocketClient()
 ) : ViewModel() {
 
@@ -57,12 +62,33 @@ class JuegaSessionViewModel(
     private var currentUserId: String = ""
     private var currentUserName: String = "Tú"
     private var timerJob: Job? = null
+    private var roundMapper: GameMultimodalRoundMapper? = null
 
     init {
         cargarOpcionesIniciales()
         observarAudio()
         observarEventosSocket()
         cargarIdentidadUsuario()
+        cargarTarjetaEquipada()
+        viewModelScope.launch { ensureCatalogLoaded() }
+    }
+
+    private suspend fun ensureCatalogLoaded(): GameMultimodalRoundMapper {
+        roundMapper?.let { return it }
+        return try {
+            val items = aprendeRepository.getAprendeItems(forceRefresh = false)
+            val entries = items.map { item ->
+                GameCatalogEntry(
+                    id = item.id,
+                    spanish = item.subtitle,
+                    yuhmu = item.title,
+                    contentSection = item.contentSection
+                )
+            }
+            GameMultimodalRoundMapper(entries, mediaRepository).also { roundMapper = it }
+        } catch (_: Exception) {
+            roundMapper ?: GameMultimodalRoundMapper(emptyList(), mediaRepository).also { roundMapper = it }
+        }
     }
 
     fun cargarTarjetaEquipada(forceRefresh: Boolean = false) {
@@ -126,10 +152,10 @@ class JuegaSessionViewModel(
                     }
                     is GameSocketEvent.Connected -> {
                         val payload = event.payload
-                        val nextFlujo = if (payload.status == "in_progress") {
-                            EstadoFlujoJuego.EN_CURSO
-                        } else {
-                            EstadoFlujoJuego.SALA_ESPERA
+                        val nextFlujo = when (payload.status) {
+                            "in_progress" -> EstadoFlujoJuego.EN_CURSO
+                            "finished" -> EstadoFlujoJuego.TERMINADA
+                            else -> EstadoFlujoJuego.SALA_ESPERA
                         }
                         _state.value = _state.value.copy(
                             sessionId = payload.sessionId,
@@ -213,6 +239,8 @@ class JuegaSessionViewModel(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, errorMensaje = null)
             try {
+                ensureCatalogLoaded()
+                cargarTarjetaEquipada()
                 if (currentUserId.isBlank()) {
                     cargarIdentidadUsuario()
                 }
@@ -248,6 +276,8 @@ class JuegaSessionViewModel(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, errorMensaje = null)
             try {
+                ensureCatalogLoaded()
+                cargarTarjetaEquipada()
                 if (currentUserId.isBlank()) {
                     cargarIdentidadUsuario()
                 }
@@ -313,37 +343,51 @@ class JuegaSessionViewModel(
         }
     }
 
-    fun toggleAudioCarta(carta: CartaOpcion) {
-        if (carta.modalidad != ModalidadContenido.AUDIO) return
-        if (carta.audioRes != null) {
-            audioPlayer.toggleByResId(carta.id, carta.audioRes)
-        } else {
-            audioPlayer.toggleByUuid(carta.id, carta.content)
+    private fun reproducirAudioPreguntaSiAplica(pregunta: PreguntaActual?) {
+        if (pregunta != null && pregunta.modalidad == ModalidadContenido.AUDIO) {
+            if (pregunta.audioRes != null) {
+                audioPlayer.playResId("question", pregunta.audioRes)
+            } else {
+                audioPlayer.playUuid("question", pregunta.content)
+            }
         }
     }
 
     private fun aplicarRonda(round: WSRoundPayload) {
         audioPlayer.stop()
-        val preguntaMapped = mapPregunta(round.question)
-        val cartasMapped = round.answers.map { mapCarta(it) }
         val segundos = calcularSegundosRestantes(round.serverNow, round.roundEndsAt)
 
-        _state.value = _state.value.copy(
-            sessionId = round.sessionId,
-            flujo = EstadoFlujoJuego.EN_CURSO,
-            rondaActual = round.currentRoundNumber,
-            totalRondas = round.totalRounds,
-            segundosRestantes = segundos,
-            pregunta = preguntaMapped,
-            opcionesCartas = cartasMapped,
-            cartaSeleccionadaId = null,
-            yaRespondioRonda = false,
-            ultimaRespuestaCorrecta = null,
-            puntosGanadosRonda = 0,
-            errorMensaje = null
-        )
+        viewModelScope.launch {
+            val mapper = ensureCatalogLoaded()
+            val mapped = mapper.mapRound(
+                sessionId = round.sessionId,
+                roundNumber = round.currentRoundNumber,
+                questionContent = round.question.content,
+                questionBackendType = round.question.type,
+                answers = round.answers.map { Triple(it.id, it.content, it.type) }
+            )
 
-        iniciarTemporizador(segundos)
+            val preguntaMapped = toPreguntaActual(mapped.question)
+            val cartasMapped = mapped.answers.map { toCartaOpcion(it) }
+
+            _state.value = _state.value.copy(
+                sessionId = round.sessionId,
+                flujo = EstadoFlujoJuego.EN_CURSO,
+                rondaActual = round.currentRoundNumber,
+                totalRondas = round.totalRounds,
+                segundosRestantes = segundos,
+                pregunta = preguntaMapped,
+                opcionesCartas = cartasMapped,
+                cartaSeleccionadaId = null,
+                yaRespondioRonda = false,
+                ultimaRespuestaCorrecta = null,
+                puntosGanadosRonda = 0,
+                errorMensaje = null
+            )
+
+            reproducirAudioPreguntaSiAplica(preguntaMapped)
+            iniciarTemporizador(segundos)
+        }
     }
 
     private fun aplicarStateSync(sync: WSStateSyncPayload) {
@@ -354,28 +398,51 @@ class JuegaSessionViewModel(
             else -> EstadoFlujoJuego.SALA_ESPERA
         }
 
-        val preguntaMapped = sync.question?.let { mapPregunta(it) }
-        val cartasMapped = sync.answers?.map { mapCarta(it) }.orEmpty()
         val segundos = if (sync.roundEndsAt != null) {
             calcularSegundosRestantes(sync.serverNow, sync.roundEndsAt)
         } else {
             0
         }
 
-        _state.value = _state.value.copy(
-            sessionId = sync.sessionId,
-            flujo = flujo,
-            rondaActual = sync.currentRoundNumber,
-            totalRondas = sync.totalRounds,
-            segundosRestantes = segundos,
-            tusPuntos = sync.totalScore,
-            pregunta = preguntaMapped,
-            opcionesCartas = cartasMapped,
-            yaRespondioRonda = sync.alreadyAnswered
-        )
+        viewModelScope.launch {
+            val mapper = ensureCatalogLoaded()
+            val q = sync.question
+            val ans = sync.answers.orEmpty()
 
-        if (flujo == EstadoFlujoJuego.EN_CURSO && segundos > 0) {
-            iniciarTemporizador(segundos)
+            val (preguntaMapped, cartasMapped) = if (q != null) {
+                val mapped = mapper.mapRound(
+                    sessionId = sync.sessionId,
+                    roundNumber = sync.currentRoundNumber,
+                    questionContent = q.content,
+                    questionBackendType = q.type,
+                    answers = ans.map { Triple(it.id, it.content, it.type) }
+                )
+                toPreguntaActual(mapped.question) to mapped.answers.map { toCartaOpcion(it) }
+            } else {
+                null to emptyList()
+            }
+
+            _state.value = _state.value.copy(
+                sessionId = sync.sessionId,
+                flujo = flujo,
+                rondaActual = sync.currentRoundNumber,
+                totalRondas = sync.totalRounds,
+                segundosRestantes = segundos,
+                tusPuntos = sync.totalScore,
+                pregunta = preguntaMapped,
+                opcionesCartas = cartasMapped,
+                cartaSeleccionadaId = null,
+                yaRespondioRonda = sync.alreadyAnswered,
+                ultimaRespuestaCorrecta = null,
+                puntosGanadosRonda = 0
+            )
+
+            if (flujo == EstadoFlujoJuego.EN_CURSO) {
+                reproducirAudioPreguntaSiAplica(preguntaMapped)
+                if (segundos > 0) {
+                    iniciarTemporizador(segundos)
+                }
+            }
         }
     }
 
@@ -414,25 +481,45 @@ class JuegaSessionViewModel(
         )
     }
 
-    private fun mapPregunta(q: WSQuestionPayload): PreguntaActual {
-        val modalidad = ModalidadContenido.fromBackend(q.type)
-        return PreguntaActual(
-            content = q.content,
-            modalidad = modalidad,
-            imageRes = if (modalidad == ModalidadContenido.IMAGE) mediaRepository.imageId(q.content) else null,
-            audioRes = if (modalidad == ModalidadContenido.AUDIO) mediaRepository.audioId(q.content) else null
-        )
+    private fun toPreguntaActual(
+        mapped: com.example.padifeni_android.data.game.MappedRoundQuestion
+    ): PreguntaActual {
+        return when (mapped.displayType) {
+            GameDisplayMediaType.IMAGE -> PreguntaActual(
+                content = mapped.content,
+                modalidad = ModalidadContenido.IMAGE,
+                imageRes = mediaRepository.imageId(mapped.content)
+            )
+            GameDisplayMediaType.AUDIO -> PreguntaActual(
+                content = mapped.content,
+                modalidad = ModalidadContenido.AUDIO,
+                audioRes = mediaRepository.audioId(mapped.content)
+            )
+            GameDisplayMediaType.TEXT -> PreguntaActual(
+                content = mapped.content,
+                modalidad = ModalidadContenido.TEXT
+            )
+        }
     }
 
-    private fun mapCarta(a: WSAnswerPayload): CartaOpcion {
-        val modalidad = ModalidadContenido.fromBackend(a.type)
-        return CartaOpcion(
-            id = a.id,
-            content = a.content,
-            modalidad = modalidad,
-            imageRes = if (modalidad == ModalidadContenido.IMAGE) mediaRepository.imageId(a.content) else null,
-            audioRes = if (modalidad == ModalidadContenido.AUDIO) mediaRepository.audioId(a.content) else null
-        )
+    private fun toCartaOpcion(
+        mapped: com.example.padifeni_android.data.game.MappedRoundAnswer
+    ): CartaOpcion {
+        // Garantía adicional: nunca mapear cartas como AUDIO
+        return when (mapped.displayType) {
+            GameDisplayMediaType.IMAGE -> CartaOpcion(
+                id = mapped.id,
+                content = mapped.content,
+                modalidad = ModalidadContenido.IMAGE,
+                imageRes = mediaRepository.imageId(mapped.content)
+            )
+            GameDisplayMediaType.TEXT,
+            GameDisplayMediaType.AUDIO -> CartaOpcion(
+                id = mapped.id,
+                content = mapped.content,
+                modalidad = ModalidadContenido.TEXT
+            )
+        }
     }
 
     private fun calcularSegundosRestantes(serverNowIso: String, roundEndsAtIso: String): Int {

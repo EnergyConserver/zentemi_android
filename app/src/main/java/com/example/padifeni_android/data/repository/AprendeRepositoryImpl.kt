@@ -34,7 +34,8 @@ class AprendeRepositoryImpl(
                     audioRes = resolvedAudio,
                     title = dto.yuhmu,
                     subtitle = dto.spanish,
-                    category = mapSectionToCategory(dto.contentSection)
+                    category = mapSectionToCategory(dto.contentSection),
+                    contentSection = dto.contentSection
                 )
             }
             cacheManager.saveItems(mapped)

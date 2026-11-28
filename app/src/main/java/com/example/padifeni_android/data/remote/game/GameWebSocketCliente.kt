@@ -31,9 +31,22 @@ class GameWebSocketClient(
     private var intentionalClose = false
 
     private suspend fun resolveBearerToken(): String? {
-        val currentToken = SessionManager.getToken()
-        if (!currentToken.isNullOrBlank()) return currentToken
-        return SupabaseClientInstance.client.auth.currentSessionOrNull()?.accessToken
+        val freshToken = runCatching {
+            val auth = SupabaseClientInstance.client.auth
+            if (auth.currentSessionOrNull() == null) {
+                auth.loadFromStorage()
+            }
+            if (auth.currentSessionOrNull() != null) {
+                runCatching { auth.refreshCurrentSession() }
+            }
+            auth.currentSessionOrNull()?.accessToken
+        }.getOrNull()
+
+        if (!freshToken.isNullOrBlank()) {
+            SessionManager.setToken(freshToken)
+            return freshToken
+        }
+        return SessionManager.getToken()
     }
 
     private fun buildSocketUrl(joinCode: String, playerId: String): String {
@@ -44,6 +57,22 @@ class GameWebSocketClient(
             else -> baseUrl
         }
         return "$wsBase/v1/gamesession/ws?join_code=$joinCode&player_id=$playerId"
+    }
+
+    private fun mapFailureMessage(t: Throwable, response: Response?): String {
+        val code = response?.code
+        if (code != null) {
+            return when (code) {
+                400 -> "Solicitud inválida al conectarse a la sala (400)."
+                401 -> "Tu sesión expiró o no es válida (401). Inicia sesión nuevamente."
+                403 -> "No tienes permiso para acceder a esta partida (403)."
+                404 -> "No se encontró ninguna partida con ese código PIN (404)."
+                in 500..599 -> "El servidor de juego no está disponible en este momento ($code)."
+                else -> response.message.takeIf { it.isNotBlank() }
+                    ?: "Error de conexión ($code)."
+            }
+        }
+        return t.message?.takeIf { it.isNotBlank() } ?: "Error de conexión en tiempo real."
     }
 
     suspend fun connect(joinCode: String, playerId: String) {
@@ -75,12 +104,7 @@ class GameWebSocketClient(
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 if (!intentionalClose) {
-                    val detail = response?.message?.takeIf { it.isNotBlank() }
-                    _events.tryEmit(
-                        GameSocketEvent.Error(
-                            t.message ?: detail ?: "Error de conexión en tiempo real."
-                        )
-                    )
+                    _events.tryEmit(GameSocketEvent.Error(mapFailureMessage(t, response)))
                 }
             }
 

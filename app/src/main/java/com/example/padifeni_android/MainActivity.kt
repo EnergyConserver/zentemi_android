@@ -261,12 +261,19 @@ class MainActivity : ComponentActivity() {
                                         RetrofitClient.apiService,
                                         tiendaCacheManager
                                     )
+                                    val aprendeCacheManager = AprendeCacheManager(applicationContext, mediaRepository)
+                                    val aprendeRepository = AprendeRepositoryImpl(
+                                        RetrofitClient.apiService,
+                                        mediaRepository,
+                                        aprendeCacheManager
+                                    )
                                     return JuegaSessionViewModel(
                                         repository = partidaRepository,
                                         apiService = RetrofitClient.apiService,
                                         mediaRepository = mediaRepository,
                                         audioPlayer = audioPlayer,
-                                        tiendaRepository = tiendaRepository
+                                        tiendaRepository = tiendaRepository,
+                                        aprendeRepository = aprendeRepository
                                     ) as T
                                 }
                             }

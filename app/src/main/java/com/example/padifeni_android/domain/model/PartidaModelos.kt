@@ -28,8 +28,7 @@ data class CartaOpcion(
     val id: String,
     val content: String,
     val modalidad: ModalidadContenido,
-    @DrawableRes val imageRes: Int? = null,
-    @RawRes val audioRes: Int? = null
+    @DrawableRes val imageRes: Int? = null
 )
 
 data class RankingPlayer(

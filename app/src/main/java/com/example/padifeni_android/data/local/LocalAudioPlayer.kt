@@ -41,6 +41,11 @@ class LocalAudioPlayer(
         playResource(key, resId)
     }
 
+    fun playResId(key: String, @RawRes resId: Int?) {
+        if (resId == null) return
+        playResource(key, resId)
+    }
+
     private fun playResource(key: String, @RawRes resId: Int) {
         stopInternal(clearKey = false)
         try {
