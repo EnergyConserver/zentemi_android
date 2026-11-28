@@ -8,7 +8,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
-    private const val BASE_URL = "https://api.padifeni.app/"
+    const val BASE_URL = "https://api.padifeni.app/"
 
     val apiService: ZentemiApiService by lazy {
         val logging = HttpLoggingInterceptor().apply {

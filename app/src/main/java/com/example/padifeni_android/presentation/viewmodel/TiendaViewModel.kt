@@ -60,7 +60,6 @@ class TiendaViewModel(
             _statusMessage.value = null
             try {
                 if (item.owned) {
-                    // Ya comprado: se puede equipar/usar incluso sin internet
                     getTiendaDataUseCase.equiparItem(item.id)
                     _items.value = _items.value.map {
                         it.copy(isEquipped = it.id == item.id)
@@ -68,10 +67,9 @@ class TiendaViewModel(
                     _statusMessage.value = "Equipado: ${item.title}"
                     onTiendaUpdated()
                 } else {
-                    // No comprado: requiere internet para realizar la compra en el servidor
                     getTiendaDataUseCase.comprarItem(item.id)
-                    _puntos.value = getTiendaDataUseCase.getPuntos(forceRefresh = false)
-                    _items.value = getTiendaDataUseCase.getItems(forceRefresh = false)
+                    _puntos.value = getTiendaDataUseCase.getPuntos(forceRefresh = true)
+                    _items.value = getTiendaDataUseCase.getItems(forceRefresh = true)
                     _statusMessage.value = "Compra realizada"
                     onTiendaUpdated()
                 }

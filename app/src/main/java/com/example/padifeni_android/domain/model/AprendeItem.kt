@@ -9,7 +9,8 @@ data class AprendeItem(
     @RawRes val audioRes: Int? = null,
     val title: String,
     val subtitle: String,
-    val category: String
+    val category: String,
+    val contentSection: String = ""
 )
 
 data class AprendeCategory(

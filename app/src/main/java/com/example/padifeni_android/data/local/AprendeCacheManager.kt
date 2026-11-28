@@ -13,11 +13,16 @@ class AprendeCacheManager(
     private val context: Context,
     private val mediaRepository: LocalMediaRepository
 ) {
+    private companion object {
+        const val SCHEMA_VERSION = 2
+    }
+
     private val cacheFile: File
         get() = File(context.filesDir, "aprende_cache.json")
 
     suspend fun hasCachedItems(): Boolean = withContext(Dispatchers.IO) {
-        cacheFile.exists() && cacheFile.length() > 0L
+        if (!cacheFile.exists() || cacheFile.length() == 0L) return@withContext false
+        loadItems().isNotEmpty()
     }
 
     suspend fun saveItems(items: List<AprendeItem>) = withContext(Dispatchers.IO) {
@@ -28,10 +33,16 @@ class AprendeCacheManager(
                 put("title", item.title)
                 put("subtitle", item.subtitle)
                 put("category", item.category)
+                put("contentSection", item.contentSection)
             }
             array.put(obj)
         }
-        cacheFile.writeText(array.toString(), Charsets.UTF_8)
+
+        val root = JSONObject().apply {
+            put("version", SCHEMA_VERSION)
+            put("items", array)
+        }
+        cacheFile.writeText(root.toString(), Charsets.UTF_8)
     }
 
     suspend fun loadItems(): List<AprendeItem> = withContext(Dispatchers.IO) {
@@ -39,7 +50,12 @@ class AprendeCacheManager(
 
         try {
             val content = cacheFile.readText(Charsets.UTF_8)
-            val array = JSONArray(content)
+            val root = JSONObject(content)
+            if (root.optInt("version", 1) != SCHEMA_VERSION) {
+                return@withContext emptyList()
+            }
+
+            val array = root.optJSONArray("items") ?: return@withContext emptyList()
             val result = mutableListOf<AprendeItem>()
 
             for (i in 0 until array.length()) {
@@ -57,7 +73,8 @@ class AprendeCacheManager(
                         audioRes = resolvedAudio,
                         title = obj.optString("title", ""),
                         subtitle = obj.optString("subtitle", ""),
-                        category = obj.optString("category", "Objetos")
+                        category = obj.optString("category", "Objetos"),
+                        contentSection = obj.optString("contentSection", "")
                     )
                 )
             }

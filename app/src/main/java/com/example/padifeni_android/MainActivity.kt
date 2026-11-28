@@ -4,15 +4,19 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import com.example.padifeni_android.data.datasource.AuthLocalDataSource
 import com.example.padifeni_android.data.local.AprendeCacheManager
+import com.example.padifeni_android.data.local.LocalAudioPlayer
 import com.example.padifeni_android.data.local.LocalMediaRepository
 import com.example.padifeni_android.data.local.PerfilCacheManager
 import com.example.padifeni_android.data.local.TiendaCacheManager
@@ -23,6 +27,7 @@ import com.example.padifeni_android.data.repository.AprendeRepositoryImpl
 import com.example.padifeni_android.data.repository.PartidaRepositoryImpl
 import com.example.padifeni_android.data.repository.PerfilRepositoryImpl
 import com.example.padifeni_android.data.repository.TiendaRepositoryImpl
+import com.example.padifeni_android.domain.model.EstadoFlujoJuego
 import com.example.padifeni_android.domain.model.RankingPlayer
 import com.example.padifeni_android.domain.usecase.GetAprendeFilterDataUseCase
 import com.example.padifeni_android.domain.usecase.GetPartidaDataUseCase
@@ -40,6 +45,7 @@ import com.example.padifeni_android.presentation.view.SalaEsperaScreen
 import com.example.padifeni_android.presentation.view.TiendaScreen
 import com.example.padifeni_android.presentation.viewmodel.AprendeViewModel
 import com.example.padifeni_android.presentation.viewmodel.CrearPartidaViewModel
+import com.example.padifeni_android.presentation.viewmodel.JuegaSessionViewModel
 import com.example.padifeni_android.presentation.viewmodel.LoginViewModel
 import com.example.padifeni_android.presentation.viewmodel.PartidaViewModel
 import com.example.padifeni_android.presentation.viewmodel.PerfilViewModel
@@ -204,79 +210,6 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
-                composable("juega") {
-                    val viewModel: CrearPartidaViewModel = viewModel(
-                        factory = object : ViewModelProvider.Factory {
-                            @Suppress("UNCHECKED_CAST")
-                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                                val repository = PartidaRepositoryImpl()
-                                return CrearPartidaViewModel(repository) as T
-                            }
-                        }
-                    )
-                    JuegaScreen(
-                        navController = navController,
-                        viewModel = viewModel
-                    )
-                }
-
-                composable("sala_espera/{pin}/{esHost}") { backStackEntry ->
-                    val pin = backStackEntry.arguments?.getString("pin") ?: ""
-                    val esHost = backStackEntry.arguments?.getString("esHost")?.toBoolean() ?: false
-
-                    SalaEsperaScreen(
-                        navController = navController,
-                        pinSala = pin,
-                        esHost = esHost,
-                        onIniciarPartida = {
-                            navController.navigate("partida_en_curso/$pin")
-                        },
-                        onSalirSala = {
-                            navController.popBackStack("juega", inclusive = false)
-                        }
-                    )
-                }
-
-                composable("partida_en_curso/{pin}") { backStackEntry ->
-                    val pin = backStackEntry.arguments?.getString("pin") ?: ""
-
-                    val viewModel: PartidaViewModel = viewModel(
-                        factory = object : ViewModelProvider.Factory {
-                            @Suppress("UNCHECKED_CAST")
-                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                                val repository = PartidaRepositoryImpl()
-                                val useCase = GetPartidaDataUseCase(repository)
-                                return PartidaViewModel(useCase) as T
-                            }
-                        }
-                    )
-
-                    PartidaEnCursoScreen(
-                        navController = navController,
-                        pinSala = pin,
-                        viewModel = viewModel
-                    )
-                }
-
-                composable("partida_terminada") {
-                    PartidaTerminadaScreen(
-                        puntuacionFinal = 6932,
-                        ranking = listOf(
-                            RankingPlayer(
-                                puesto = 1,
-                                nombre = "7F600642",
-                                puntos = 6932,
-                                esUsuario = true
-                            )
-                        ),
-                        onVolverAJuega = {
-                            navController.navigate("juega") {
-                                popUpTo("juega") { inclusive = true }
-                            }
-                        }
-                    )
-                }
-
                 composable("tienda") {
                     TiendaScreen(
                         viewModel = tiendaViewModel,
@@ -304,6 +237,122 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     )
+                }
+                navigation(
+                    startDestination = "juega",
+                    route = "juega_flow"
+                ) {
+                    composable("juega") { backStackEntry ->
+                        val parentEntry = remember(backStackEntry) {
+                            navController.getBackStackEntry("juega_flow")
+                        }
+                        val juegaSessionViewModel: JuegaSessionViewModel = viewModel(
+                            viewModelStoreOwner = parentEntry,
+                            factory = object : ViewModelProvider.Factory {
+                                @Suppress("UNCHECKED_CAST")
+                                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                    val mediaRepository = LocalMediaRepository(applicationContext)
+                                    val audioPlayer =
+                                        LocalAudioPlayer(applicationContext, mediaRepository)
+                                    val partidaRepository = PartidaRepositoryImpl(RetrofitClient.apiService)
+                                    val tiendaCacheManager = TiendaCacheManager(applicationContext)
+                                    val tiendaRepository = TiendaRepositoryImpl(
+                                        applicationContext,
+                                        RetrofitClient.apiService,
+                                        tiendaCacheManager
+                                    )
+                                    val aprendeCacheManager = AprendeCacheManager(applicationContext, mediaRepository)
+                                    val aprendeRepository = AprendeRepositoryImpl(
+                                        RetrofitClient.apiService,
+                                        mediaRepository,
+                                        aprendeCacheManager
+                                    )
+                                    return JuegaSessionViewModel(
+                                        repository = partidaRepository,
+                                        apiService = RetrofitClient.apiService,
+                                        mediaRepository = mediaRepository,
+                                        audioPlayer = audioPlayer,
+                                        tiendaRepository = tiendaRepository,
+                                        aprendeRepository = aprendeRepository
+                                    ) as T
+                                }
+                            }
+                        )
+
+                        JuegaScreen(
+                            navController = navController,
+                            viewModel = juegaSessionViewModel
+                        )
+                    }
+
+                    composable("sala_espera") { backStackEntry ->
+                        val parentEntry = remember(backStackEntry) {
+                            navController.getBackStackEntry("juega_flow")
+                        }
+                        val juegaSessionViewModel: JuegaSessionViewModel = viewModel(parentEntry)
+                        val state = juegaSessionViewModel.state.value
+
+                        LaunchedEffect(state.flujo) {
+                            if (state.flujo == EstadoFlujoJuego.EN_CURSO) {
+                                navController.navigate("partida_en_curso") {
+                                    popUpTo("sala_espera") { inclusive = true }
+                                }
+                            }
+                        }
+
+                        SalaEsperaScreen(
+                            navController = navController,
+                            pinSala = state.joinCode,
+                            esHost = state.esHost,
+                            jugadoresConectados = state.jugadoresConectados,
+                            estadoConexion = state.estadoConexion,
+                            onIniciarPartida = { juegaSessionViewModel.iniciarPartida() },
+                            onSalirSala = {
+                                juegaSessionViewModel.salirDePartida()
+                                navController.popBackStack("juega", inclusive = false)
+                            }
+                        )
+                    }
+
+                    composable("partida_en_curso") { backStackEntry ->
+                        val parentEntry = remember(backStackEntry) {
+                            navController.getBackStackEntry("juega_flow")
+                        }
+                        val juegaSessionViewModel: JuegaSessionViewModel = viewModel(parentEntry)
+                        val state = juegaSessionViewModel.state.value
+
+                        LaunchedEffect(state.flujo) {
+                            if (state.flujo == EstadoFlujoJuego.TERMINADA) {
+                                navController.navigate("partida_terminada") {
+                                    popUpTo("partida_en_curso") { inclusive = true }
+                                }
+                            }
+                        }
+
+                        PartidaEnCursoScreen(
+                            navController = navController,
+                            viewModel = juegaSessionViewModel
+                        )
+                    }
+
+                    composable("partida_terminada") { backStackEntry ->
+                        val parentEntry = remember(backStackEntry) {
+                            navController.getBackStackEntry("juega_flow")
+                        }
+                        val juegaSessionViewModel: JuegaSessionViewModel = viewModel(parentEntry)
+                        val state = juegaSessionViewModel.state.value
+
+                        PartidaTerminadaScreen(
+                            puntuacionFinal = state.tusPuntos,
+                            ranking = state.rankingFinal,
+                            onVolverAJuega = {
+                                juegaSessionViewModel.salirDePartida()
+                                navController.navigate("juega") {
+                                    popUpTo("juega") { inclusive = true }
+                                }
+                            }
+                        )
+                    }
                 }
             }
         }

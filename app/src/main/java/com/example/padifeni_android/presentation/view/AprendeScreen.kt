@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.padifeni_android.R
 import com.example.padifeni_android.data.local.LocalAudioPlayer
+import com.example.padifeni_android.data.local.LocalMediaRepository
 import com.example.padifeni_android.domain.model.AprendeItem
 import com.example.padifeni_android.presentation.viewmodel.AprendeViewModel
 import com.example.padifeni_android.presentation.viewmodel.ViewType
@@ -68,7 +69,10 @@ fun AprendeScreen(
     val errorMessage = viewModel.errorMessage.value
     val isMenuOpen = remember { mutableStateOf(false) }
     val context = LocalContext.current
-    val audioPlayer = remember(context) { LocalAudioPlayer(context) }
+    val mediaRepository = remember(context) { LocalMediaRepository(context) }
+    val audioPlayer = remember(context, mediaRepository) {
+        LocalAudioPlayer(context, mediaRepository)
+    }
 
     LaunchedEffect(Unit) {
         if (items.isEmpty() && errorMessage == null && !isLoading) {
@@ -221,12 +225,12 @@ fun AprendeScreen(
                                         if (viewType == ViewType.GRID) {
                                             AprendeCard(
                                                 item = item,
-                                                onPlayAudio = { uuid -> audioPlayer.play(uuid) }
+                                                onPlayAudio = { uuid -> audioPlayer.toggleByUuid(uuid, uuid) }
                                             )
                                         } else {
                                             AprendeListItem(
                                                 item = item,
-                                                onPlayAudio = { uuid -> audioPlayer.play(uuid) }
+                                                onPlayAudio = { uuid -> audioPlayer.toggleByUuid(uuid, uuid) }
                                             )
                                         }
                                     }

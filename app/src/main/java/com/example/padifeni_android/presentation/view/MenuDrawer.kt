@@ -33,6 +33,9 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.padifeni_android.R
 import com.example.padifeni_android.data.datasource.AuthLocalDataSource
+import com.example.padifeni_android.data.remote.SessionManager
+import com.example.padifeni_android.data.remote.SupabaseClientInstance
+import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.launch
 
 @Composable
@@ -40,8 +43,19 @@ fun MenuDrawer(
     currentRoute: String,
     navController: NavController,
     onDismiss: () -> Unit,
+    onBeforeNavigate: () -> Unit = {}
 ) {
     val coroutineScope = rememberCoroutineScope()
+
+    fun navigateToRoute(route: String) {
+        onBeforeNavigate()
+        onDismiss()
+        navController.navigate(route) {
+            popUpTo("aprende") { inclusive = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -72,7 +86,7 @@ fun MenuDrawer(
                     contentAlignment = Alignment.CenterStart
                 ) {
                     Image(
-                        painter = painterResource(id = R.drawable.ic_logo_name_w), // O tu logo completo
+                        painter = painterResource(id = R.drawable.ic_logo_name_w),
                         contentDescription = "Logo",
                         modifier = Modifier
                             .padding(start = 8.dp)
@@ -85,32 +99,16 @@ fun MenuDrawer(
                 Spacer(modifier = Modifier.height(32.dp))
 
                 MenuItem(icon = R.drawable.ic_book, title = "Aprende", isSelected = currentRoute == "aprende") {
-                    navController.navigate("aprende") {
-                        popUpTo("aprende") { inclusive = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
+                    navigateToRoute("aprende")
                 }
                 MenuItem(icon = R.drawable.ic_control, title = "Juega", isSelected = currentRoute == "juega") {
-                    navController.navigate("juega") {
-                        popUpTo("aprende") { inclusive = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
+                    navigateToRoute("juega")
                 }
                 MenuItem(icon = R.drawable.ic_tienda, title = "Tienda", isSelected = currentRoute == "tienda") {
-                    navController.navigate("tienda") {
-                        popUpTo("aprende") { inclusive = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
+                    navigateToRoute("tienda")
                 }
                 MenuItem(icon = R.drawable.ic_profile, title = "Mi Perfil", isSelected = currentRoute == "perfil") {
-                    navController.navigate("perfil") {
-                        popUpTo("aprende") { inclusive = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
+                    navigateToRoute("perfil")
                 }
 
                 Spacer(modifier = Modifier.weight(1f))
@@ -122,7 +120,11 @@ fun MenuDrawer(
                 ) {
                     Button(
                         onClick = {
+                            onBeforeNavigate()
+                            onDismiss()
                             coroutineScope.launch {
+                                runCatching { SupabaseClientInstance.client.auth.signOut() }
+                                SessionManager.setToken(null)
                                 val localDataSource = AuthLocalDataSource(navController.context)
                                 localDataSource.setLoggedIn(false)
                             }
