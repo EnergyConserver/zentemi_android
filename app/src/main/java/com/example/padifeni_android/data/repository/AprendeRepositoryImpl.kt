@@ -50,16 +50,13 @@ class AprendeRepositoryImpl(
         return listOf(
             AprendeCategory("todo", "Todo (Todas las opciones)", R.drawable.ic_logo),
             AprendeCategory("Alimentos", "Alimentos", R.drawable.ic_logo),
+            AprendeCategory("Animales", "Animales", R.drawable.ic_logo),
             AprendeCategory("Familia", "Familia", R.drawable.ic_logo),
-            AprendeCategory("Colores", "Colores", R.drawable.ic_logo),
+            AprendeCategory("Adjetivos/Colores", "Adjetivos/Colores", R.drawable.ic_logo),
             AprendeCategory("Números", "Números", R.drawable.ic_logo),
             AprendeCategory("Objetos", "Objetos", R.drawable.ic_logo),
             AprendeCategory("Cuerpo", "Cuerpo", R.drawable.ic_logo),
-            AprendeCategory("Ropa y accesorios", "Ropa y accesorios", R.drawable.ic_logo),
-            AprendeCategory("Saludos", "Saludos", R.drawable.ic_logo),
-            AprendeCategory("Verbos", "Verbos", R.drawable.ic_logo),
-            AprendeCategory("Clima", "Clima", R.drawable.ic_logo),
-            AprendeCategory("Artículos", "Artículos", R.drawable.ic_logo)
+            AprendeCategory("Clima", "Clima", R.drawable.ic_logo)
         )
     }
 
@@ -67,20 +64,19 @@ class AprendeRepositoryImpl(
         cacheManager.clearCache()
     }
 
-    private fun mapSectionToCategory(section: String): String {
-        return when (section.lowercase()) {
-            "food", "fruits_vegetables_plants" -> "Alimentos"
-            "kinship" -> "Familia"
-            "adjectives_colors" -> "Colores"
-            "numbers" -> "Números"
-            "objects" -> "Objetos"
-            "body" -> "Cuerpo"
-            "clothing_accessories" -> "Ropa y accesorios"
-            "greetings" -> "Saludos"
-            "verbs" -> "Verbos"
-            "weather" -> "Clima"
-            "articles" -> "Artículos"
-            else -> "Objetos"
+    internal companion object {
+        fun mapSectionToCategory(section: String): String {
+            return when (section.lowercase()) {
+                "food", "fruits_vegetables_plants" -> "Alimentos"
+                "animals" -> "Animales"
+                "kinship" -> "Familia"
+                "adjectives_colors" -> "Adjetivos/Colores"
+                "numbers" -> "Números"
+                "objects" -> "Objetos"
+                "body" -> "Cuerpo"
+                "weather" -> "Clima"
+                else -> "Objetos"
+            }
         }
     }
 }

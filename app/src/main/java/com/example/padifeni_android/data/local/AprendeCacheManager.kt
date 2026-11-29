@@ -14,7 +14,7 @@ class AprendeCacheManager(
     private val mediaRepository: LocalMediaRepository
 ) {
     private companion object {
-        const val SCHEMA_VERSION = 2
+        const val SCHEMA_VERSION = 3
     }
 
     private val cacheFile: File
