@@ -95,7 +95,7 @@ class GameMultimodalRoundMapper(
                 entry = entry,
                 backendType = answerBackendType,
                 rawContent = answerContent,
-                questionModality = questionModality,
+                questionModality = mappedQuestion.modality,
                 usedModalities = usedAnswerModalities,
                 rng = rng
             )
@@ -113,6 +113,39 @@ class GameMultimodalRoundMapper(
             question = mappedQuestion,
             answers = mappedAnswers
         )
+    }
+
+    private fun allowedAnswerModalitiesFor(questionModality: GameContentModality): List<GameContentModality> {
+        return when (questionModality) {
+            GameContentModality.IMAGE -> listOf(GameContentModality.TEXT_YUHMU)
+            GameContentModality.TEXT_YUHMU -> listOf(
+                GameContentModality.TEXT_SPANISH,
+                GameContentModality.IMAGE
+            )
+            GameContentModality.TEXT_SPANISH -> listOf(GameContentModality.TEXT_YUHMU)
+            GameContentModality.AUDIO -> listOf(
+                GameContentModality.IMAGE,
+                GameContentModality.TEXT_SPANISH,
+                GameContentModality.TEXT_YUHMU
+            )
+        }
+    }
+
+    private fun isModalityUsableForEntry(
+        modality: GameContentModality,
+        entry: GameCatalogEntry?,
+        rawContent: String
+    ): Boolean {
+        return when (modality) {
+            GameContentModality.IMAGE -> entry != null && hasImage(entry.id)
+            GameContentModality.AUDIO -> entry != null && hasAudio(entry.id)
+            GameContentModality.TEXT_SPANISH ->
+                (entry?.spanish?.isNotBlank() == true) ||
+                        (entry == null && safeTextOrFallback(rawContent, null).isNotBlank())
+            GameContentModality.TEXT_YUHMU ->
+                (entry?.yuhmu?.isNotBlank() == true) ||
+                        (entry == null && safeTextOrFallback(rawContent, null).isNotBlank())
+        }
     }
 
     private fun resolveEntry(
@@ -176,8 +209,31 @@ class GameMultimodalRoundMapper(
         rawContent: String,
         rng: SeededRandom
     ): GameContentModality {
-        val weightedPool = mutableListOf<Pair<GameContentModality, Int>>()
+        val normalizedBackend = backendType.trim().lowercase(Locale.ROOT)
 
+        when (normalizedBackend) {
+            "audio" -> {
+                if (entry != null && hasAudio(entry.id)) {
+                    return GameContentModality.AUDIO
+                }
+            }
+            "image" -> {
+                if (entry != null && hasImage(entry.id)) {
+                    return GameContentModality.IMAGE
+                }
+            }
+            "text" -> {
+                val textPool = buildList {
+                    if (entry?.yuhmu?.isNotBlank() == true) add(GameContentModality.TEXT_YUHMU to 2)
+                    if (entry?.spanish?.isNotBlank() == true) add(GameContentModality.TEXT_SPANISH to 2)
+                }
+                if (textPool.isNotEmpty()) {
+                    return rng.weightedPick(textPool)
+                }
+            }
+        }
+
+        val weightedPool = mutableListOf<Pair<GameContentModality, Int>>()
         if (entry != null && hasAudio(entry.id)) {
             weightedPool.add(GameContentModality.AUDIO to 3)
         }
@@ -191,25 +247,17 @@ class GameMultimodalRoundMapper(
             weightedPool.add(GameContentModality.TEXT_SPANISH to 1)
         }
 
-        if (weightedPool.isEmpty()) {
-            return GameContentModality.TEXT_SPANISH
+        return if (weightedPool.isNotEmpty()) {
+            rng.weightedPick(weightedPool)
+        } else {
+            GameContentModality.TEXT_SPANISH
         }
-
-        // Si el backend pidió explícitamente audio o imagen y el ítem SÍ tiene el recurso local,
-        // respetamos el recurso disponible o sorteamos dentro del pool válido.
-        val normalizedBackend = backendType.trim().lowercase(Locale.ROOT)
-        if (normalizedBackend == "audio" && entry != null && hasAudio(entry.id) && rng.nextInt(100) < 70) {
-            return GameContentModality.AUDIO
-        }
-        if (normalizedBackend == "image" && entry != null && hasImage(entry.id) && rng.nextInt(100) < 70) {
-            return GameContentModality.IMAGE
-        }
-
-        return rng.weightedPick(weightedPool)
     }
 
     /**
-     * Regla estricta para Android: NUNCA devolver GameContentModality.AUDIO en cartas de respuesta.
+     * Regla estricta:
+     * - Nunca devolver AUDIO en cartas de respuesta.
+     * - Solo devolver modalidades permitidas según la pareja definida para questionModality.
      */
     private fun pickAnswerModality(
         entry: GameCatalogEntry?,
@@ -219,38 +267,20 @@ class GameMultimodalRoundMapper(
         usedModalities: Set<GameContentModality>,
         rng: SeededRandom
     ): GameContentModality {
-        val allowed = mutableListOf<GameContentModality>()
+        val contractAllowed = allowedAnswerModalitiesFor(questionModality)
+            .filter { it != GameContentModality.AUDIO }
 
-        if (entry != null && hasImage(entry.id) && questionModality != GameContentModality.IMAGE) {
-            allowed.add(GameContentModality.IMAGE)
-        }
-        if (entry != null && entry.spanish.isNotBlank()) {
-            allowed.add(GameContentModality.TEXT_SPANISH)
-        }
-        if (entry != null && entry.yuhmu.isNotBlank()) {
-            allowed.add(GameContentModality.TEXT_YUHMU)
+        val usableAllowed = contractAllowed.filter { modality ->
+            isModalityUsableForEntry(modality, entry, rawContent)
         }
 
-        // Nunca permitir AUDIO en cartas de respuesta
-        allowed.remove(GameContentModality.AUDIO)
-
-        val distinctFromQuestion = allowed.filter { it != questionModality }
-        val pool = if (distinctFromQuestion.isNotEmpty()) distinctFromQuestion else allowed
-
-        if (pool.isEmpty()) {
-            return if (questionModality == GameContentModality.TEXT_SPANISH) {
-                GameContentModality.TEXT_YUHMU
-            } else {
-                GameContentModality.TEXT_SPANISH
-            }
-        }
+        val pool = usableAllowed.ifEmpty { contractAllowed }
 
         val normalizedBackend = backendType.trim().lowercase(Locale.ROOT)
         if (normalizedBackend == "image" &&
+            GameContentModality.IMAGE in pool &&
             entry != null &&
             hasImage(entry.id) &&
-            questionModality != GameContentModality.IMAGE &&
-            GameContentModality.IMAGE in pool &&
             rng.nextInt(100) < 75
         ) {
             return GameContentModality.IMAGE
@@ -338,7 +368,6 @@ class GameMultimodalRoundMapper(
             }
             GameContentModality.TEXT_YUHMU,
             GameContentModality.AUDIO -> {
-                // AUDIO nunca se emite en respuestas; si llegara aquí, cae a texto yuhmu/español
                 fallbackAnswerText(id, entry, rawContent, GameContentModality.TEXT_YUHMU)
             }
         }
@@ -382,9 +411,6 @@ class GameMultimodalRoundMapper(
         )
     }
 
-    /**
-     * Evita mostrar un UUID crudo como texto si el backend envió un ID de un ítem sin imagen/audio.
-     */
     private fun safeTextOrFallback(rawContent: String, entry: GameCatalogEntry?): String {
         val trimmed = rawContent.trim()
         val looksLikeUuid = trimmed.matches(
@@ -408,7 +434,7 @@ class GameMultimodalRoundMapper(
 
     private fun seedFor(sessionId: String, roundNumber: Int): Long {
         val input = "$sessionId:$roundNumber".toByteArray(Charsets.UTF_8)
-        var hash = -0x340d631b7bdaddeL // FNV-1a 64-bit offset basis
+        var hash = -0x340d631b7bdaddeL
         for (b in input) {
             hash = hash xor (b.toLong() and 0xFFL)
             hash *= 0x100000001b3L
