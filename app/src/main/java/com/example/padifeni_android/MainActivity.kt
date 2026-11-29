@@ -28,9 +28,7 @@ import com.example.padifeni_android.data.repository.PartidaRepositoryImpl
 import com.example.padifeni_android.data.repository.PerfilRepositoryImpl
 import com.example.padifeni_android.data.repository.TiendaRepositoryImpl
 import com.example.padifeni_android.domain.model.EstadoFlujoJuego
-import com.example.padifeni_android.domain.model.RankingPlayer
 import com.example.padifeni_android.domain.usecase.GetAprendeFilterDataUseCase
-import com.example.padifeni_android.domain.usecase.GetPartidaDataUseCase
 import com.example.padifeni_android.domain.usecase.GetPerfilDataUseCase
 import com.example.padifeni_android.domain.usecase.GetTiendaDataUseCase
 import com.example.padifeni_android.presentation.view.AprendeFiltroScreen
@@ -44,10 +42,8 @@ import com.example.padifeni_android.presentation.view.PerfilScreen
 import com.example.padifeni_android.presentation.view.SalaEsperaScreen
 import com.example.padifeni_android.presentation.view.TiendaScreen
 import com.example.padifeni_android.presentation.viewmodel.AprendeViewModel
-import com.example.padifeni_android.presentation.viewmodel.CrearPartidaViewModel
 import com.example.padifeni_android.presentation.viewmodel.JuegaSessionViewModel
 import com.example.padifeni_android.presentation.viewmodel.LoginViewModel
-import com.example.padifeni_android.presentation.viewmodel.PartidaViewModel
 import com.example.padifeni_android.presentation.viewmodel.PerfilViewModel
 import com.example.padifeni_android.presentation.viewmodel.RegisterViewModel
 import com.example.padifeni_android.presentation.viewmodel.TiendaViewModel
