@@ -9,6 +9,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
+/**
+ * Gestor de caché local en JSON (`aprende_cache.json`, versión de esquema 3) para el catálogo de Aprende.
+ * Al leer elementos cacheados, resuelve dinámicamente sus recursos locales de imagen y audio.
+ *
+ * @property context Contexto usado para acceder a `filesDir`.
+ * @property mediaRepository Resolutor de recursos multimedia locales por UUID.
+ */
 class AprendeCacheManager(
     private val context: Context,
     private val mediaRepository: LocalMediaRepository
@@ -20,11 +27,13 @@ class AprendeCacheManager(
     private val cacheFile: File
         get() = File(context.filesDir, "aprende_cache.json")
 
+    /** Indica si existe caché válida y no vacía compatible con [SCHEMA_VERSION]. */
     suspend fun hasCachedItems(): Boolean = withContext(Dispatchers.IO) {
         if (!cacheFile.exists() || cacheFile.length() == 0L) return@withContext false
         loadItems().isNotEmpty()
     }
 
+    /** Serializa y guarda en disco los elementos de vocabulario [items]. */
     suspend fun saveItems(items: List<AprendeItem>) = withContext(Dispatchers.IO) {
         val array = JSONArray()
         items.forEach { item ->
@@ -45,6 +54,7 @@ class AprendeCacheManager(
         cacheFile.writeText(root.toString(), Charsets.UTF_8)
     }
 
+    /** Carga el catálogo desde disco resolviendo sus drawables y audios locales; devuelve lista vacía si falla o cambia la versión. */
     suspend fun loadItems(): List<AprendeItem> = withContext(Dispatchers.IO) {
         if (!cacheFile.exists() || cacheFile.length() == 0L) return@withContext emptyList()
 
@@ -84,6 +94,7 @@ class AprendeCacheManager(
         }
     }
 
+    /** Elimina el archivo de caché `aprende_cache.json` si existe. */
     suspend fun clearCache() = withContext(Dispatchers.IO) {
         if (cacheFile.exists()) {
             cacheFile.delete()

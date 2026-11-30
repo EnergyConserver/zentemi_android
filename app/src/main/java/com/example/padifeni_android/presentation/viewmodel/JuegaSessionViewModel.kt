@@ -37,6 +37,11 @@ import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.Instant
 
+/**
+ * ViewModel compartido dentro del subgrafo de navegación `juega_flow` que orquesta
+ * todo el ciclo multijugador: configuración de partida, sala de espera, conexión WebSocket,
+ * mapeo multimodal de rondas, temporizador sincronizado, audio y clasificación final.
+ */
 class JuegaSessionViewModel(
     private val repository: PartidaRepositoryImpl,
     private val apiService: ZentemiApiService,
@@ -91,6 +96,7 @@ class JuegaSessionViewModel(
         }
     }
 
+    /** Actualiza el diseño de carta equipado desde [TiendaRepositoryImpl] para renderizar las opciones. */
     fun cargarTarjetaEquipada(forceRefresh: Boolean = false) {
         viewModelScope.launch {
             val resId = tiendaRepository.getEquippedCardDrawableRes(forceRefresh)
@@ -130,7 +136,6 @@ class JuegaSessionViewModel(
                     currentUserName = account.name
                 }
             } catch (_: Exception) {
-                // Si falla getAccount(), se mantiene el id de sesión de Supabase.
             }
         }
     }
@@ -202,10 +207,12 @@ class JuegaSessionViewModel(
         }
     }
 
+    /** Selecciona el nivel de [dificultad] para la creación de una nueva partida. */
     fun actualizarDificultad(dificultad: String) {
         _criterios.value = _criterios.value.copy(dificultad = dificultad)
     }
 
+    /** Alterna la selección de [categoria]; `"Todas"` es mutuamente excluyente con categorías individuales. */
     fun toggleCategoria(categoria: String) {
         val actual = _criterios.value.categoriasSeleccionadas.toMutableList()
         if (categoria.equals("Todas", ignoreCase = true)) {
@@ -230,6 +237,10 @@ class JuegaSessionViewModel(
         }
     }
 
+    /**
+     * Valida que haya al menos una sección seleccionada, crea la sesión vía REST,
+     * conecta el WebSocket como anfitrión y ejecuta [onSuccess] para ir a la sala de espera.
+     */
     fun crearPartida(onSuccess: () -> Unit) {
         if (_criterios.value.categoriasSeleccionadas.isEmpty()) {
             _errorSecciones.value = true
@@ -269,6 +280,10 @@ class JuegaSessionViewModel(
         }
     }
 
+    /**
+     * Conecta el WebSocket como invitado usando el código PIN de 6 caracteres [pinLimpio]
+     * y ejecuta [onSuccess] al iniciar la transición hacia la sala de espera.
+     */
     fun unirseAPartida(pinLimpio: String, onSuccess: () -> Unit) {
         val codigo = pinLimpio.trim().uppercase()
         if (codigo.length != 6) return
@@ -304,6 +319,7 @@ class JuegaSessionViewModel(
         }
     }
 
+    /** Envía la orden `start_game` por WebSocket si el usuario actual es el anfitrión. */
     fun iniciarPartida() {
         if (!_state.value.esHost) return
         val enviado = socketClient.sendStartGame()
@@ -312,6 +328,10 @@ class JuegaSessionViewModel(
         }
     }
 
+    /**
+     * Bloquea nuevas selecciones en la ronda actual, detiene el audio y envía `submit_answer`
+     * con [answerId]; si el envío falla por red, revierte el bloqueo local.
+     */
     fun seleccionarYEnviarRespuesta(answerId: String) {
         val actual = _state.value
         if (actual.yaRespondioRonda || actual.flujo != EstadoFlujoJuego.EN_CURSO) return
@@ -333,6 +353,7 @@ class JuegaSessionViewModel(
         }
     }
 
+    /** Alterna la reproducción/detención del audio cuando la pregunta actual es de modalidad `AUDIO`. */
     fun toggleAudioPregunta() {
         val pregunta = _state.value.pregunta ?: return
         if (pregunta.modalidad != ModalidadContenido.AUDIO) return
@@ -505,7 +526,6 @@ class JuegaSessionViewModel(
     private fun toCartaOpcion(
         mapped: com.example.padifeni_android.data.game.MappedRoundAnswer
     ): CartaOpcion {
-        // Garantía adicional: nunca mapear cartas como AUDIO
         return when (mapped.displayType) {
             GameDisplayMediaType.IMAGE -> CartaOpcion(
                 id = mapped.id,
@@ -544,10 +564,12 @@ class JuegaSessionViewModel(
         }
     }
 
+    /** Limpia el banner de error visible en las pantallas de juego. */
     fun limpiarError() {
         _state.value = _state.value.copy(errorMensaje = null)
     }
 
+    /** Cancela temporizador y audio, cierra el WebSocket y restablece el estado conservando criterios y opciones. */
     fun salirDePartida() {
         timerJob?.cancel()
         audioPlayer.stop()

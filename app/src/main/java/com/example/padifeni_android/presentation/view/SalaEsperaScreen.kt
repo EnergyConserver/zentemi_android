@@ -19,6 +19,20 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.padifeni_android.R
 
+/**
+ * Lobby de sala de espera previo al inicio de una partida multijugador.
+ * Muestra el PIN de la sala, jugadores conectados, estado WebSocket y el botón
+ * para iniciar la partida cuando el usuario es el anfitrión.
+ *
+ * @param navController Controlador de navegación.
+ * @param pinSala Código de 6 caracteres para compartir con otros jugadores.
+ * @param esHost Indica si el usuario actual creó la sala.
+ * @param jugadoresConectados Número de participantes conectados en tiempo real.
+ * @param estadoConexion Estado textual del socket (`"Conectando..."`, `"connected"`, `"Desconectado"`).
+ * @param errorMensaje Error opcional reportado por el servidor o el cliente WebSocket.
+ * @param onIniciarPartida Envía `start_game` cuando el host pulsa iniciar.
+ * @param onSalirSala Limpia la conexión y regresa a la pantalla Juega.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SalaEsperaScreen(
@@ -49,7 +63,6 @@ fun SalaEsperaScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
         ) {
-            // 1. BARRA SUPERIOR
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = Color.White,
@@ -90,7 +103,6 @@ fun SalaEsperaScreen(
                 }
             }
 
-            // 2. CONTENIDO DEL LOBBY
             Column(
                 modifier = Modifier
                     .fillMaxSize()

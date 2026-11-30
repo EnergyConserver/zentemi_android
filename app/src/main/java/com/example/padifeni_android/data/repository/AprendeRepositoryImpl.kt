@@ -8,12 +8,20 @@ import com.example.padifeni_android.domain.model.AprendeCategory
 import com.example.padifeni_android.domain.model.AprendeItem
 import com.example.padifeni_android.domain.repository.AprendeRepository
 
+/**
+ * Implementación de [AprendeRepository] con estrategia offline-first respaldada por [AprendeCacheManager]
+ * y resolución local de imágenes y audios mediante [LocalMediaRepository].
+ */
 class AprendeRepositoryImpl(
     private val apiService: ZentemiApiService,
     private val mediaRepository: LocalMediaRepository,
     private val cacheManager: AprendeCacheManager
 ) : AprendeRepository {
 
+    /**
+     * Devuelve los términos del catálogo desde caché o desde `GET v1/learning/`,
+     * utilizando la caché local como respaldo en caso de error de red.
+     */
     override suspend fun getAprendeItems(forceRefresh: Boolean): List<AprendeItem> {
         if (!forceRefresh && cacheManager.hasCachedItems()) {
             val cached = cacheManager.loadItems()
@@ -23,7 +31,7 @@ class AprendeRepositoryImpl(
         }
 
         return try {
-            val remoteItems = apiService.getAllLearningContent() // GET /v1/learning/[cite: 5, 6]
+            val remoteItems = apiService.getAllLearningContent()
             val mapped = remoteItems.map { dto ->
                 val resolvedImage = mediaRepository.imageId(dto.id) ?: R.drawable.ic_logo
                 val resolvedAudio = mediaRepository.audioId(dto.id)
@@ -65,6 +73,7 @@ class AprendeRepositoryImpl(
     }
 
     internal companion object {
+        /** Traduce el slug `content_section` del backend a la etiqueta de categoría usada en la UI. */
         fun mapSectionToCategory(section: String): String {
             return when (section.lowercase()) {
                 "food", "fruits_vegetables_plants" -> "Alimentos"

@@ -38,6 +38,15 @@ import com.example.padifeni_android.data.remote.SupabaseClientInstance
 import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.launch
 
+/**
+ * Menú lateral superpuesto compartido entre los módulos principales de la aplicación.
+ * Permite navegar entre Aprende, Juega, Tienda y Mi Perfil, además de cerrar sesión.
+ *
+ * @param currentRoute Ruta activa para resaltar el elemento seleccionado.
+ * @param navController Controlador de navegación para cambiar de módulo.
+ * @param onDismiss Cierra el panel lateral.
+ * @param onBeforeNavigate Hook ejecutado antes de navegar (por ejemplo para salir de una partida activa).
+ */
 @Composable
 fun MenuDrawer(
     currentRoute: String,
@@ -153,6 +162,7 @@ fun MenuDrawer(
     }
 }
 
+/** Elemento de navegación individual dentro de [MenuDrawer]. */
 @Composable
 fun MenuItem(icon: Int, title: String, isSelected: Boolean = false, onClick: () -> Unit) {
     val itemColor = if (isSelected) Color(0xFF5B21B6) else Color(0xFF6A29FF)

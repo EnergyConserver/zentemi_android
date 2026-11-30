@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -24,6 +23,13 @@ import com.example.padifeni_android.R
 import com.example.padifeni_android.presentation.viewmodel.AprendeViewModel
 import com.example.padifeni_android.presentation.viewmodel.ViewType
 
+/**
+ * Pantalla de configuración de filtros del módulo Aprende.
+ * Permite seleccionar múltiples categorías (o `"Todo"`) y alternar entre diseño de Cuadrícula o Lista.
+ *
+ * @param viewModel ViewModel de Aprende donde se aplican las selecciones reactivamente.
+ * @param navController Controlador para regresar al catálogo principal.
+ */
 @Composable
 fun AprendeFiltroScreen(
     viewModel: AprendeViewModel,
@@ -105,7 +111,6 @@ fun AprendeFiltroScreen(
                         modifier = Modifier.padding(vertical = 8.dp)
                     )
 
-                    // Tarjeta contenedora de Categorías
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(20.dp),
@@ -126,7 +131,6 @@ fun AprendeFiltroScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        // Checkbox visual / Indicador
                                         Box(
                                             modifier = Modifier
                                                 .size(24.dp)
@@ -159,12 +163,10 @@ fun AprendeFiltroScreen(
                         modifier = Modifier.padding(bottom = 12.dp)
                     )
 
-                    // Selector de Vista (Cuadrícula vs Lista)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        // Opción Cuadrícula
                         Card(
                             modifier = Modifier
                                 .weight(1f)
@@ -184,7 +186,6 @@ fun AprendeFiltroScreen(
                             }
                         }
 
-                        // Opción Lista
                         Card(
                             modifier = Modifier
                                 .weight(1f)

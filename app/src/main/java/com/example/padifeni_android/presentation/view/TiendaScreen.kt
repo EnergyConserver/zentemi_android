@@ -23,6 +23,13 @@ import com.example.padifeni_android.R
 import com.example.padifeni_android.domain.model.TiendaItem
 import com.example.padifeni_android.presentation.viewmodel.TiendaViewModel
 
+/**
+ * Pantalla de Tienda e Inventario que muestra los puntos disponibles del usuario
+ * y una cuadrícula de 2 columnas con los diseños de cartas comprables o equipables.
+ *
+ * @param viewModel ViewModel de tienda encargado de cargar, comprar y equipar artículos.
+ * @param navController Controlador de navegación para el menú lateral.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TiendaScreen(
@@ -176,6 +183,7 @@ fun TiendaScreen(
     }
 }
 
+/** Tarjeta individual de artículo en la Tienda con insignia de estado (`Equipado` / `Comprado`) y botón de acción. */
 @Composable
 fun TiendaCard(item: TiendaItem, onComprarClick: () -> Unit) {
     val badgeText: String? = when {

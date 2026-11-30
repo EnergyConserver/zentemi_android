@@ -8,21 +8,34 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
+/**
+ * Instantánea serializada de la Tienda con el saldo de puntos y los artículos disponibles.
+ *
+ * @property puntos Saldo de monedas formateado como texto.
+ * @property items Lista cacheada de artículos de tienda.
+ */
 data class TiendaCacheData(
     val puntos: String,
     val items: List<TiendaItem>
 )
 
+/**
+ * Gestor de caché local en JSON (`tienda_cache.json`) para el catálogo de tienda y saldo.
+ *
+ * @property context Contexto usado para acceder a `filesDir`.
+ */
 class TiendaCacheManager(
     private val context: Context
 ) {
     private val cacheFile: File
         get() = File(context.filesDir, "tienda_cache.json")
 
+    /** Indica si existe caché persistida para la tienda. */
     suspend fun hasCache(): Boolean = withContext(Dispatchers.IO) {
         cacheFile.exists() && cacheFile.length() > 0L
     }
 
+    /** Guarda en `tienda_cache.json` los [puntos] disponibles y el listado [items]. */
     suspend fun saveTienda(puntos: String, items: List<TiendaItem>) = withContext(Dispatchers.IO) {
         val arr = JSONArray()
         items.forEach { item ->
@@ -45,6 +58,7 @@ class TiendaCacheManager(
         cacheFile.writeText(root.toString(), Charsets.UTF_8)
     }
 
+    /** Recupera [TiendaCacheData] desde disco o `null` si no existe o falla el parseo. */
     suspend fun loadTienda(): TiendaCacheData? = withContext(Dispatchers.IO) {
         if (!cacheFile.exists() || cacheFile.length() == 0L) return@withContext null
 
@@ -74,6 +88,7 @@ class TiendaCacheManager(
         }
     }
 
+    /** Elimina `tienda_cache.json` del almacenamiento interno. */
     suspend fun clearCache() = withContext(Dispatchers.IO) {
         if (cacheFile.exists()) {
             cacheFile.delete()

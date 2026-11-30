@@ -9,23 +9,35 @@ import com.example.padifeni_android.domain.usecase.GetTiendaDataUseCase
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/**
+ * ViewModel de la Tienda que administra el saldo de monedas, el catálogo de diseños de cartas
+ * y las acciones de compra y equipación.
+ *
+ * @property getTiendaDataUseCase Caso de uso con las operaciones de tienda.
+ * @property onTiendaUpdated Callback invocado tras comprar o equipar para sincronizar el perfil.
+ */
 class TiendaViewModel(
     private val getTiendaDataUseCase: GetTiendaDataUseCase,
     private val onTiendaUpdated: () -> Unit = {}
 ) : ViewModel() {
 
     private val _puntos = mutableStateOf("0")
+    /** Saldo disponible formateado en pantalla. */
     val puntos: State<String> = _puntos
 
     private val _items = mutableStateOf<List<TiendaItem>>(emptyList())
+    /** Catálogo actual de artículos mostrados en la cuadrícula. */
     val items: State<List<TiendaItem>> = _items
 
     private val _isLoading = mutableStateOf(false)
+    /** Indica si la tienda está cargando datos. */
     val isLoading: State<Boolean> = _isLoading
 
     private val _statusMessage = mutableStateOf<String?>(null)
+    /** Banner informativo tras comprar, equipar o producirse un error de red. */
     val statusMessage: State<String?> = _statusMessage
 
+    /** Carga puntos y artículos con reintento tras `400 ms` ante fallos transitorios. */
     fun loadTiendaData(forceRefresh: Boolean = false) {
         viewModelScope.launch {
             _isLoading.value = true
@@ -55,6 +67,7 @@ class TiendaViewModel(
         }
     }
 
+    /** Equipa [item] si ya pertenece al usuario o inicia su compra en el servidor si aún no es propio. */
     fun onItemClick(item: TiendaItem) {
         viewModelScope.launch {
             _statusMessage.value = null
@@ -83,6 +96,7 @@ class TiendaViewModel(
         }
     }
 
+    /** Limpia la caché local y restablece el estado de tienda al cerrar sesión. */
     fun onSessionLoggedOut() {
         viewModelScope.launch {
             getTiendaDataUseCase.clearCache()

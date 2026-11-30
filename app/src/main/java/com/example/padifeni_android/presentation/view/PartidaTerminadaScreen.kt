@@ -20,6 +20,15 @@ import androidx.compose.ui.unit.sp
 import com.example.padifeni_android.R
 import com.example.padifeni_android.domain.model.RankingPlayer
 
+/**
+ * Pantalla de resultados al finalizar una partida multijugador.
+ * Presenta la puntuación final del usuario, la clasificación ordenada de jugadores
+ * y la acción para regresar a la configuración de Juega.
+ *
+ * @param puntuacionFinal Puntaje total acumulado por el usuario en la sesión.
+ * @param ranking Lista ordenada de participantes con su puesto y puntaje.
+ * @param onVolverAJuega Callback que limpia la sesión y vuelve a la pantalla `juega`.
+ */
 @Composable
 fun PartidaTerminadaScreen(
     puntuacionFinal: Int,

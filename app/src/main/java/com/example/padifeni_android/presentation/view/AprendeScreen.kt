@@ -53,6 +53,15 @@ import com.example.padifeni_android.domain.model.AprendeItem
 import com.example.padifeni_android.presentation.viewmodel.AprendeViewModel
 import com.example.padifeni_android.presentation.viewmodel.ViewType
 
+/**
+ * Pantalla principal del catálogo de vocabulario Yühmu – Español agrupado por sección temática.
+ * Administra un [LocalAudioPlayer] propio liberado mediante `DisposableEffect` y abre el filtro vía FAB.
+ *
+ * @param viewModel ViewModel compartido del catálogo de Aprende.
+ * @param navController Controlador de navegación principal.
+ * @param onMenuClick Callback opcional para apertura externa del menú lateral.
+ * @param onFabClick Callback opcional de acción del botón flotante.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AprendeScreen(
@@ -108,7 +117,6 @@ fun AprendeScreen(
                     .fillMaxSize()
                     .padding(paddingValues)
             ) {
-                // Header superior
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     color = Color.White,
@@ -168,14 +176,12 @@ fun AprendeScreen(
                     }
 
                     else -> {
-                        // Determinamos qué categorías vamos a mostrar iterativamente por secciones
                         val activeCategories = if (selectedCategories.contains("todo") || selectedCategories.isEmpty()) {
                             categories.filter { it.id != "todo" }
                         } else {
                             categories.filter { selectedCategories.contains(it.id) }
                         }
 
-                        // LazyColumn que agrupa y muestra sección por sección con sus tarjetas
                         LazyColumn(
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -187,7 +193,6 @@ fun AprendeScreen(
                                 val sectionItems = items.filter { it.category == category.id }
 
                                 if (sectionItems.isNotEmpty()) {
-                                    // Cabecera de la Sección X / Sección Y
                                     item(key = "header_${category.id}") {
                                         Column(modifier = Modifier.fillMaxWidth()) {
                                             Spacer(modifier = Modifier.height(8.dp))
@@ -217,7 +222,6 @@ fun AprendeScreen(
                                         }
                                     }
 
-                                    // Tarjetas correspondientes a esta sección (en Cuadrícula o Lista)
                                     items(
                                         items = sectionItems,
                                         key = { item -> "${category.id}_${item.id}_${item.title}" }
@@ -251,7 +255,7 @@ fun AprendeScreen(
     }
 }
 
-// Componente para vista en Lista (sin imágenes)
+/** Fila compacta de vocabulario (sin imagen) con texto en yühmu/español y botón de audio. */
 @Composable
 fun AprendeListItem(
     item: AprendeItem,
@@ -279,6 +283,7 @@ fun AprendeListItem(
     }
 }
 
+/** Tarjeta visual de vocabulario para vista en cuadrícula con imagen, título en yühmu, traducción y audio. */
 @Composable
 fun AprendeCard(
     item: AprendeItem,

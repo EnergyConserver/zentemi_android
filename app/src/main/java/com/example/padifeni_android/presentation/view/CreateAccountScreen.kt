@@ -42,6 +42,14 @@ import androidx.compose.ui.unit.sp
 import com.example.padifeni_android.R
 import com.example.padifeni_android.presentation.viewmodel.RegisterViewModel
 
+/**
+ * Pantalla de creación de cuenta con validación reactiva de requisitos de contraseña
+ * (longitud mínima, mayúscula, minúscula, dígito y símbolo).
+ *
+ * @param viewModel ViewModel que ejecuta el registro en Supabase y el bootstrap remoto.
+ * @param onIniciarSesionClick Regresa a la pantalla de inicio de sesión.
+ * @param onRegistroSuccess Callback invocado con el correo registrado al completar el flujo.
+ */
 @Composable
 fun CrearCuentaScreen(
     viewModel: RegisterViewModel,
@@ -61,7 +69,6 @@ fun CrearCuentaScreen(
     val isLoading = viewModel.isLoading.value
     val errorMessage = viewModel.errorMessage.value
 
-    // Validaciones reactivas de contraseña
     val hasMinLength = password.length >= 8
     val hasUpperCase = password.any { it.isUpperCase() }
     val hasLowerCase = password.any { it.isLowerCase() }
@@ -77,7 +84,6 @@ fun CrearCuentaScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        // Logo
         Image(
             painter = painterResource(id = R.drawable.ic_logo),
             contentDescription = "Logo",
@@ -86,7 +92,6 @@ fun CrearCuentaScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Título
         Text(
             text = "Crear cuenta",
             fontSize = 24.sp,
@@ -106,7 +111,6 @@ fun CrearCuentaScreen(
             )
         }
 
-        // Campo Nombre
         Text(
             text = "Nombre",
             color = Color(0xFF4C18C9),
@@ -143,7 +147,6 @@ fun CrearCuentaScreen(
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // Campo Correo
         Text(
             text = "Correo",
             color = Color(0xFF4C18C9),
@@ -189,7 +192,6 @@ fun CrearCuentaScreen(
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // Campo Contraseña
         Text(
             text = "Contraseña",
             color = Color(0xFF4C18C9),
@@ -247,7 +249,6 @@ fun CrearCuentaScreen(
             )
         }
 
-        // Requisitos dinámicos de la contraseña
         Spacer(modifier = Modifier.height(10.dp))
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -286,7 +287,6 @@ fun CrearCuentaScreen(
 
         Spacer(modifier = Modifier.height(32.dp))
 
-        // Boton Crear cuenta
         Button(
             onClick = {
                 nombreError = nombre.isBlank()
@@ -322,6 +322,7 @@ fun CrearCuentaScreen(
     }
 }
 
+/** Indicador visual individual de cumplimiento de una regla de contraseña. */
 @Composable
 private fun PasswordRequirementRow(
     text: String,

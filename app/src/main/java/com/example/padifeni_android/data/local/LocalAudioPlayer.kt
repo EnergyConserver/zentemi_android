@@ -7,14 +7,23 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/**
+ * Reproductor de audio local basado en [MediaPlayer] para las pistas `.m4a` empaquetadas en `res/raw`.
+ * Expone [playingKey] para sincronizar indicadores visuales en la interfaz.
+ *
+ * @property context Contexto necesario para instanciar [MediaPlayer].
+ * @property mediaRepository Repositorio que resuelve UUIDs a recursos raw.
+ */
 class LocalAudioPlayer(
     private val context: Context,
     private val mediaRepository: LocalMediaRepository
 ) {
     private var mediaPlayer: MediaPlayer? = null
     private val _playingKey = MutableStateFlow<String?>(null)
+    /** Clave lógica del audio actualmente en reproducción (`null` cuando está detenido). */
     val playingKey: StateFlow<String?> = _playingKey.asStateFlow()
 
+    /** Alterna entre reproducir y detener la pista asociada a [uuid] bajo la clave [key]. */
     fun toggleByUuid(key: String, uuid: String) {
         if (_playingKey.value == key) {
             stop()
@@ -26,6 +35,7 @@ class LocalAudioPlayer(
         }
     }
 
+    /** Alterna entre reproducir y detener un recurso raw explícito ([resId]) bajo la clave [key]. */
     fun toggleByResId(key: String, @RawRes resId: Int?) {
         if (_playingKey.value == key) {
             stop()
@@ -36,11 +46,13 @@ class LocalAudioPlayer(
         }
     }
 
+    /** Inicia directamente la reproducción del audio correspondiente a [uuid]. */
     fun playUuid(key: String, uuid: String) {
         val resId = mediaRepository.audioId(uuid) ?: return
         playResource(key, resId)
     }
 
+    /** Inicia directamente la reproducción del recurso raw [resId]. */
     fun playResId(key: String, @RawRes resId: Int?) {
         if (resId == null) return
         playResource(key, resId)
@@ -65,6 +77,7 @@ class LocalAudioPlayer(
         }
     }
 
+    /** Detiene la reproducción actual y limpia [playingKey]. */
     fun stop() {
         stopInternal(clearKey = true)
     }
@@ -86,6 +99,7 @@ class LocalAudioPlayer(
         }
     }
 
+    /** Libera los recursos de [MediaPlayer] al destruirse la pantalla o el ViewModel. */
     fun release() {
         stop()
     }

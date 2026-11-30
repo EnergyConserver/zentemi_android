@@ -38,6 +38,14 @@ import androidx.compose.ui.unit.sp
 import com.example.padifeni_android.R
 import com.example.padifeni_android.presentation.viewmodel.LoginViewModel
 
+/**
+ * Pantalla de inicio de sesión por correo y contraseña.
+ * Valida formato de correo y campos requeridos antes de delegar en [LoginViewModel.login].
+ *
+ * @param viewModel ViewModel encargado de autenticar contra Supabase y el backend.
+ * @param onCrearCuentaClick Navega al flujo de registro de cuenta nueva.
+ * @param onLoginSuccess Callback ejecutado tras autenticación y bootstrap exitosos.
+ */
 @Composable
 fun IniciarSesionScreen(
     viewModel: LoginViewModel,
@@ -63,7 +71,6 @@ fun IniciarSesionScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        // Logo
         Image(
             painter = painterResource(id = R.drawable.ic_logo),
             contentDescription = "Logo",
@@ -72,7 +79,6 @@ fun IniciarSesionScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Título
         Text(
             text = "Iniciar sesión",
             fontSize = 24.sp,
@@ -92,7 +98,6 @@ fun IniciarSesionScreen(
             )
         }
 
-        // Campo Correo
         Text(
             text = "Correo",
             color = Color(0xFF4C18C9),
@@ -129,7 +134,6 @@ fun IniciarSesionScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // Campo Contraseña
         Text(
             text = "Contraseña",
             color = Color(0xFF4C18C9),

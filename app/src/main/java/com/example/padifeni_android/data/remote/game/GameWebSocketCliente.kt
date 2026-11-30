@@ -16,6 +16,13 @@ import okhttp3.WebSocketListener
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
+/**
+ * Cliente WebSocket basado en OkHttp para partidas multijugador en tiempo real sobre
+ * `wss://api.padifeni.app/v1/gamesession/ws`.
+ * Gestiona autenticación Bearer desde Supabase, keep-alive cada 20 s y emisión de [events].
+ *
+ * @property gson Instancia de Gson para serializar y deserializar sobres JSON.
+ */
 class GameWebSocketClient(
     private val gson: Gson = Gson()
 ) {
@@ -25,6 +32,7 @@ class GameWebSocketClient(
         .build()
 
     private val _events = MutableSharedFlow<GameSocketEvent>(extraBufferCapacity = 64)
+    /** Flujo caliente de eventos provenientes de la conexión WebSocket. */
     val events: SharedFlow<GameSocketEvent> = _events.asSharedFlow()
 
     private var webSocket: WebSocket? = null
@@ -75,6 +83,10 @@ class GameWebSocketClient(
         return t.message?.takeIf { it.isNotBlank() } ?: "Error de conexión en tiempo real."
     }
 
+    /**
+     * Abre la conexión WebSocket autenticada para la sala [joinCode] y el jugador [playerId].
+     * Cierra cualquier conexión previa antes de reconectar.
+     */
     suspend fun connect(joinCode: String, playerId: String) {
         disconnect()
         intentionalClose = false
@@ -178,6 +190,7 @@ class GameWebSocketClient(
         }
     }
 
+    /** Envía la orden `start_game` (solo válida para el anfitrión en sala de espera). */
     fun sendStartGame(): Boolean {
         val msg = WSClientMessage(
             type = "start_game",
@@ -186,6 +199,7 @@ class GameWebSocketClient(
         return sendJson(msg)
     }
 
+    /** Envía la respuesta seleccionada (`submit_answer`) con el identificador [answerId]. */
     fun sendSubmitAnswer(answerId: String): Boolean {
         val msg = WSClientMessage(
             type = "submit_answer",
@@ -204,6 +218,7 @@ class GameWebSocketClient(
         }
     }
 
+    /** Cierra limpiamente la sesión WebSocket activa marcando el cierre como intencional. */
     fun disconnect() {
         intentionalClose = true
         try {
