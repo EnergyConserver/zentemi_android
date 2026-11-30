@@ -3,16 +3,19 @@ package com.example.padifeni_android.data.remote.game
 import com.google.gson.JsonElement
 import com.google.gson.annotations.SerializedName
 
+/** Mensaje genérico enviado del cliente Android al servidor por WebSocket. */
 data class WSClientMessage(
     val type: String,
     @SerializedName("request_id") val requestId: String? = null,
     val payload: Any? = null
 )
 
+/** Payload del mensaje `submit_answer` con el identificador de carta elegida. */
 data class WSSubmitAnswerPayload(
     @SerializedName("answer_id") val answerId: String
 )
 
+/** Sobre estándar de mensajes entrantes enviados por el servidor de juego. */
 data class WSServerEnvelope(
     val type: String,
     @SerializedName("request_id") val requestId: String? = null,
@@ -20,11 +23,13 @@ data class WSServerEnvelope(
     val error: WSErrorPayload? = null
 )
 
+/** Payload estructurado de error recibido dentro de un mensaje WebSocket. */
 data class WSErrorPayload(
     val code: String,
     val message: String
 )
 
+/** Payload del evento `connected` con el estado inicial de la sala. */
 data class WSConnectedPayload(
     @SerializedName("session_id") val sessionId: String,
     @SerializedName("player_id") val playerId: String,
@@ -34,11 +39,13 @@ data class WSConnectedPayload(
     @SerializedName("server_now") val serverNow: String
 )
 
+/** Payload del evento `player_joined` con el conteo actualizado de participantes. */
 data class WSPlayerJoinedPayload(
     @SerializedName("player_id") val playerId: String,
     @SerializedName("player_count") val playerCount: Int
 )
 
+/** Payload del evento `player_disconnected` cuando otro jugador abandona la sala. */
 data class WSPlayerDisconnectedPayload(
     @SerializedName("player_id") val playerId: String,
     @SerializedName("round_advanced") val roundAdvanced: Boolean,
@@ -46,17 +53,20 @@ data class WSPlayerDisconnectedPayload(
     @SerializedName("current_round_number") val currentRoundNumber: Int
 )
 
+/** Pregunta enviada en una ronda (`type` puede ser `"text"`, `"image"` o `"audio"`). */
 data class WSQuestionPayload(
     val content: String,
     val type: String // "text" | "image" | "audio"
 )
 
+/** Opción de respuesta recibida en una ronda. */
 data class WSAnswerPayload(
     val id: String,
     val content: String,
     val type: String // "text" | "image" | "audio"
 )
 
+/** Payload de los eventos `game_started` y `round_started`. */
 data class WSRoundPayload(
     @SerializedName("session_id") val sessionId: String,
     @SerializedName("current_round_number") val currentRoundNumber: Int,
@@ -68,6 +78,7 @@ data class WSRoundPayload(
     @SerializedName("server_now") val serverNow: String
 )
 
+/** Payload del evento `answer_result` tras evaluar una respuesta enviada. */
 data class WSAnswerResultPayload(
     @SerializedName("session_id") val sessionId: String,
     val correct: Boolean,
@@ -78,6 +89,7 @@ data class WSAnswerResultPayload(
     @SerializedName("current_round_number") val currentRoundNumber: Int
 )
 
+/** Payload del evento `state_sync` para sincronizar el estado completo al reconectar. */
 data class WSStateSyncPayload(
     @SerializedName("session_id") val sessionId: String,
     @SerializedName("player_id") val playerId: String,
@@ -93,6 +105,7 @@ data class WSStateSyncPayload(
     @SerializedName("server_now") val serverNow: String
 )
 
+/** Registro de un jugador dentro del leaderboard final de `game_ended`. */
 data class WSLeaderboardPlayer(
     @SerializedName("player_id") val playerId: String,
     val score: Int,
@@ -100,12 +113,17 @@ data class WSLeaderboardPlayer(
     @SerializedName("player_name") val playerName: String? = null,
     val username: String? = null
 )
+
+/** Payload del evento `game_ended` con duración total y ranking final. */
 data class WSGameEndedPayload(
     @SerializedName("session_id") val sessionId: String,
     @SerializedName("game_duration_ms") val gameDurationMs: Long,
     val leaderboard: List<WSLeaderboardPlayer>
 )
 
+/**
+ * Jerarquía sellada de eventos de ciclo de vida y mensajes WebSocket emitidos por [GameWebSocketClient].
+ */
 sealed class GameSocketEvent {
     data object Connecting : GameSocketEvent()
     data class Connected(val payload: WSConnectedPayload) : GameSocketEvent()

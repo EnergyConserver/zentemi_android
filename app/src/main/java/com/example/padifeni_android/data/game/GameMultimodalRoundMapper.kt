@@ -4,6 +4,9 @@ import com.example.padifeni_android.data.local.LocalMediaRepository
 import java.text.Normalizer
 import java.util.Locale
 
+/**
+ * Entrada simplificada del catálogo local de vocabulario usada para resolver rondas multimodales.
+ */
 data class GameCatalogEntry(
     val id: String,
     val spanish: String,
@@ -11,12 +14,14 @@ data class GameCatalogEntry(
     val contentSection: String
 )
 
+/** Tipo de recurso gráfico o textual final que renderizará la UI de partida. */
 enum class GameDisplayMediaType {
     TEXT,
     IMAGE,
     AUDIO
 }
 
+/** Modalidad semántica interna asignada a una pregunta o carta durante el mapeo de ronda. */
 enum class GameContentModality {
     IMAGE,
     AUDIO,
@@ -24,12 +29,14 @@ enum class GameContentModality {
     TEXT_YUHMU
 }
 
+/** Pregunta enriquecida tras resolver su entrada en el catálogo local. */
 data class MappedRoundQuestion(
     val content: String,
     val displayType: GameDisplayMediaType,
     val modality: GameContentModality
 )
 
+/** Carta de respuesta enriquecida tras aplicar el contrato de modalidades permitidas. */
 data class MappedRoundAnswer(
     val id: String,
     val content: String,
@@ -37,11 +44,18 @@ data class MappedRoundAnswer(
     val modality: GameContentModality
 )
 
+/** Resultado completo del mapeo multimodal de una ronda de juego. */
 data class MappedGameRound(
     val question: MappedRoundQuestion,
     val answers: List<MappedRoundAnswer>
 )
 
+/**
+ * Motor determinista que enriquece las rondas recibidas por WebSocket cruzándolas con el catálogo
+ * local de Aprende y con los recursos multimedia empaquetados en el APK.
+ *
+ * @property mediaRepository Resolutor de imágenes (`img_<uuid>`) y audios (`audio_<uuid>`).
+ */
 class GameMultimodalRoundMapper(
     catalog: List<GameCatalogEntry>,
     private val mediaRepository: LocalMediaRepository
@@ -55,12 +69,16 @@ class GameMultimodalRoundMapper(
     private val byNormalizedYuhmu: Map<String, List<GameCatalogEntry>> =
         catalog.groupBy { normalizeText(it.yuhmu) }.filterKeys { it.isNotBlank() }
 
+    /**
+     * Transforma la pregunta y opciones crudas de la ronda [roundNumber] en [MappedGameRound].
+     * Usa una semilla FNV-1a derivada de `"$sessionId:$roundNumber"` para garantizar determinismo.
+     */
     fun mapRound(
         sessionId: String,
         roundNumber: Int,
         questionContent: String,
         questionBackendType: String,
-        answers: List<Triple<String, String, String>> // (id, content, backendType)
+        answers: List<Triple<String, String, String>>
     ): MappedGameRound {
         val rng = SeededRandom(seedFor(sessionId, roundNumber))
 
@@ -254,11 +272,6 @@ class GameMultimodalRoundMapper(
         }
     }
 
-    /**
-     * Regla estricta:
-     * - Nunca devolver AUDIO en cartas de respuesta.
-     * - Solo devolver modalidades permitidas según la pareja definida para questionModality.
-     */
     private fun pickAnswerModality(
         entry: GameCatalogEntry?,
         backendType: String,

@@ -14,16 +14,28 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import retrofit2.HttpException
 
+/**
+ * ViewModel encargado del registro de nuevos usuarios en Supabase Auth
+ * (almacenando `"name"` en metadata) y del bootstrap inicial de cuenta en el backend.
+ *
+ * @property saveSessionLocally Callback suspendido para persistir la sesión tras el registro.
+ */
 class RegisterViewModel(
     private val saveSessionLocally: suspend (String) -> Unit
 ) : ViewModel() {
 
     private val _isLoading = mutableStateOf(false)
+    /** Indica si la petición de registro está en curso. */
     val isLoading: State<Boolean> = _isLoading
 
     private val _errorMessage = mutableStateOf<String?>(null)
+    /** Mensaje de error legible en caso de fallo durante el registro o bootstrap. */
     val errorMessage: State<String?> = _errorMessage
 
+    /**
+     * Registra una nueva cuenta con [nombre], [correo] y [password], obtiene el JWT activo,
+     * sincroniza con el backend y ejecuta [onSuccess] con el correo normalizado.
+     */
     fun register(
         nombre: String,
         correo: String,
@@ -35,7 +47,6 @@ class RegisterViewModel(
             _errorMessage.value = null
 
             try {
-                // 1. Registro en Supabase Auth guardando el nombre en metadata
                 SupabaseClientInstance.client.auth.signUpWith(Email) {
                     email = correo.trim()
                     this.password = password
@@ -44,8 +55,6 @@ class RegisterViewModel(
                     }
                 }
 
-                // 2. Recuperamos la sesión y el JWT (si tu proyecto de Supabase tiene confirmación
-                // por correo desactivada, viene sesión directa; si no, hacemos signInWith para obtenerla)
                 var session = SupabaseClientInstance.client.auth.currentSessionOrNull()
                 if (session == null) {
                     SupabaseClientInstance.client.auth.signInWith(Email) {
@@ -58,11 +67,9 @@ class RegisterViewModel(
                 val realToken = session?.accessToken
                     ?: throw Exception("No se pudo obtener la sesión tras el registro")
 
-                // 3. Guardamos token en memoria global y llamamos al bootstrap del backend en Go
                 SessionManager.setToken(realToken)
                 RetrofitClient.apiService.bootstrapAccount()
 
-                // 4. Solo si todo salió bien, persistimos la sesión local y avanzamos
                 saveSessionLocally(realToken)
                 _isLoading.value = false
                 onSuccess(correo.trim())

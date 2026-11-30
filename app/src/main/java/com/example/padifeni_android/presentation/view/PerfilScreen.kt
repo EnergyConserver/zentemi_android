@@ -19,6 +19,14 @@ import androidx.navigation.NavController
 import com.example.padifeni_android.R
 import com.example.padifeni_android.presentation.viewmodel.PerfilViewModel
 
+/**
+ * Pantalla de perfil de usuario que muestra nombre, fecha de registro, puntuación total,
+ * monedas acumuladas, diseño de carta equipado y botón de cierre de sesión.
+ *
+ * @param viewModel ViewModel que provee [PerfilUser] y estados de carga/error.
+ * @param navController Controlador de navegación para el menú lateral.
+ * @param onCerrarSesionClick Acción de cierre de sesión que limpia cachés y regresa al login.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PerfilScreen(
@@ -51,7 +59,6 @@ fun PerfilScreen(
                     .padding(paddingValues),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Barra superior unificada
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     color = Color.White,
@@ -137,7 +144,6 @@ fun PerfilScreen(
                                 .padding(horizontal = 20.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            // Tarjeta Principal del Usuario
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(24.dp),
@@ -186,7 +192,6 @@ fun PerfilScreen(
 
                             Spacer(modifier = Modifier.height(16.dp))
 
-                            // Fila de Estadísticas (Puntaje Total y Monedas)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -242,7 +247,6 @@ fun PerfilScreen(
 
                             Spacer(modifier = Modifier.height(16.dp))
 
-                            // Tarjeta de Artículo equipado
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(24.dp),
@@ -276,7 +280,6 @@ fun PerfilScreen(
 
                             Spacer(modifier = Modifier.height(24.dp))
 
-                            // Botón de Cerrar Sesión
                             Button(
                                 onClick = onCerrarSesionClick,
                                 modifier = Modifier

@@ -6,12 +6,20 @@ import com.example.padifeni_android.domain.model.PerfilUser
 import com.example.padifeni_android.domain.repository.PerfilRepository
 import com.example.padifeni_android.domain.repository.TiendaRepository
 
+/**
+ * Implementación de [PerfilRepository] con caché local en [PerfilCacheManager].
+ * Combina los datos de `GET v1/account` con el nombre del artículo equipado obtenido de [TiendaRepository].
+ */
 class PerfilRepositoryImpl(
     private val apiService: ZentemiApiService,
     private val cacheManager: PerfilCacheManager,
     private val tiendaRepository: TiendaRepository? = null
 ) : PerfilRepository {
 
+    /**
+     * Carga el perfil desde caché (si `!forceRefresh`) o desde el servidor,
+     * recurriendo a la caché local ante fallos de red.
+     */
     override suspend fun getPerfilData(forceRefresh: Boolean): PerfilUser {
         if (!forceRefresh && cacheManager.hasCachedProfile()) {
             val cached = cacheManager.loadProfile()

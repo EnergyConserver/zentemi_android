@@ -8,12 +8,17 @@ import com.example.padifeni_android.data.remote.ZentemiApiService
 import com.example.padifeni_android.domain.model.TiendaItem
 import com.example.padifeni_android.domain.repository.TiendaRepository
 
+/**
+ * Implementación de [TiendaRepository] que gestiona el catálogo de diseños de cartas,
+ * saldo de monedas, compras, equipación y resolución de drawables locales.
+ */
 class TiendaRepositoryImpl(
     private val context: Context,
     private val apiService: ZentemiApiService,
     private val cacheManager: TiendaCacheManager
 ) : TiendaRepository {
 
+    /** Obtiene los artículos de `GET v1/store` con caché en [TiendaCacheManager]. */
     override suspend fun getTiendaItems(forceRefresh: Boolean): List<TiendaItem> {
         if (!forceRefresh && cacheManager.hasCache()) {
             cacheManager.loadTienda()?.let { cached ->
@@ -52,6 +57,7 @@ class TiendaRepositoryImpl(
         return puntos
     }
 
+    /** Compra el artículo [itemId] en el servidor y refresca catálogo y monedas en caché. */
     override suspend fun comprarItem(itemId: String) {
         apiService.purchaseStoreItem(itemId)
         val updatedItems = apiService.getStoreItems().map { dto -> dto.toDomain() }
@@ -59,6 +65,7 @@ class TiendaRepositoryImpl(
         cacheManager.saveTienda(updatedCoins, updatedItems)
     }
 
+    /** Equipa el artículo [itemId] en el servidor y sincroniza el catálogo en caché. */
     override suspend fun equiparItem(itemId: String) {
         apiService.equipInventoryItem(itemId)
         val updatedItems = apiService.getStoreItems().map { dto -> dto.toDomain() }
@@ -66,10 +73,12 @@ class TiendaRepositoryImpl(
         cacheManager.saveTienda(currentCoins, updatedItems)
     }
 
+    /** Elimina los datos cacheados de la tienda. */
     override suspend fun clearCache() {
         cacheManager.clearCache()
     }
 
+    /** Obtiene el título limpio del artículo equipado actualmente o `"Ninguno"`. */
     override suspend fun getEquippedItemName(): String {
         val currentItems = try {
             getTiendaItems(forceRefresh = false)
@@ -84,6 +93,10 @@ class TiendaRepositoryImpl(
             .ifBlank { "Ninguno" }
     }
 
+    /**
+     * Resuelve el identificador `R.drawable.*` del diseño de carta equipado para usarlo
+     * como fondo en las partidas, o `null` si no hay uno personalizado válido.
+     */
     suspend fun getEquippedCardDrawableRes(forceRefresh: Boolean = false): Int? {
         val items = try {
             getTiendaItems(forceRefresh = forceRefresh)

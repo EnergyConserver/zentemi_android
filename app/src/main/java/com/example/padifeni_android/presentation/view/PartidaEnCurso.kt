@@ -31,6 +31,14 @@ import com.example.padifeni_android.domain.model.PreguntaActual
 import com.example.padifeni_android.presentation.viewmodel.JuegaSessionViewModel
 import java.util.Locale
 
+/**
+ * Pantalla principal de partida activa.
+ * Muestra temporizador regresivo sincronizado, contador de rondas, puntaje del jugador,
+ * la pregunta central multimodal y el abanico animado de cartas de respuesta.
+ *
+ * @param navController Controlador de navegación.
+ * @param viewModel ViewModel compartido [JuegaSessionViewModel] que gestiona rondas y respuestas.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PartidaEnCursoScreen(
@@ -60,7 +68,6 @@ fun PartidaEnCursoScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
         ) {
-            // 1. BARRA SUPERIOR
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = Color.White,
@@ -103,7 +110,6 @@ fun PartidaEnCursoScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // 2. CONTENIDO PRINCIPAL DE LA PARTIDA
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -244,7 +250,6 @@ fun PartidaEnCursoScreen(
                         Spacer(modifier = Modifier.height(10.dp))
                     }
 
-                    // ÁREA DE PREGUNTA MULTIMODAL UNIFICADA EN CÍRCULO (216.dp)
                     PreguntaCirculoUnificado(
                         pregunta = state.pregunta,
                         estaReproduciendo = state.audioReproduciendoseId == "question",
@@ -252,7 +257,6 @@ fun PartidaEnCursoScreen(
                     )
                 }
 
-                // 3. ABANICO DE CARTAS DE RESPUESTA (SIN AUDIO EN CARTAS)
                 if (state.pregunta == null || state.opcionesCartas.isEmpty()) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -293,6 +297,9 @@ fun PartidaEnCursoScreen(
     }
 }
 
+/**
+ * Contenedor circular de `216.dp` que renderiza la pregunta actual según su modalidad (`AUDIO`, `IMAGE` o `TEXT`).
+ */
 @Composable
 private fun PreguntaCirculoUnificado(
     pregunta: PreguntaActual?,
@@ -405,6 +412,10 @@ private fun PreguntaCirculoUnificado(
     }
 }
 
+/**
+ * Abanico interactivo de cartas de respuesta decorado con el diseño equipado en Tienda.
+ * Solo admite contenido visual o textual (`IMAGE` o `TEXT`) y bloquea nuevas pulsaciones tras responder.
+ */
 @Composable
 private fun AbanicoCartasRespuesta(
     cartas: List<CartaOpcion>,
@@ -488,7 +499,6 @@ private fun AbanicoCartasRespuesta(
                     )
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
-                        // Tarjeta equipada opaca de fondo
                         Image(
                             painter = painterResource(id = equippedCardRes),
                             contentDescription = null,
@@ -496,7 +506,6 @@ private fun AbanicoCartasRespuesta(
                             contentScale = ContentScale.Crop
                         )
 
-                        // Contenido permitido: solo IMAGEN o TEXTO (nunca AUDIO)
                         when (carta.modalidad) {
                             ModalidadContenido.IMAGE -> {
                                 Box(

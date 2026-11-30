@@ -51,7 +51,16 @@ import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 
+/**
+ * Actividad principal y punto de entrada de Zentemi.
+ *
+ * Resuelve el estado inicial de sesión desde [AuthLocalDataSource], instancia manualmente
+ * los ViewModels globales (`AprendeViewModel`, `PerfilViewModel`, `TiendaViewModel`)
+ * mediante `ViewModelProvider.Factory` y configura el grafo de navegación Compose,
+ * incluyendo el subgrafo compartido `juega_flow` para [JuegaSessionViewModel].
+ */
 class MainActivity : ComponentActivity() {
+    /** Inicializa el árbol Compose, la inyección manual y las rutas de navegación. */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

@@ -12,39 +12,46 @@ import io.github.jan.supabase.auth.providers.builtin.Email
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 
+/**
+ * ViewModel encargado del flujo de inicio de sesión mediante Supabase Auth
+ * y la sincronización inicial de cuenta contra el backend Go (`bootstrapAccount`).
+ *
+ * @property saveTokenLocally Callback suspendido para persistir el estado autenticado localmente.
+ */
 class LoginViewModel(
     private val saveTokenLocally: suspend (String) -> Unit
 ) : ViewModel() {
 
     private val _isLoading = mutableStateOf(false)
+    /** Indica si hay una operación de autenticación en curso. */
     val isLoading: State<Boolean> = _isLoading
 
     private val _errorMessage = mutableStateOf<String?>(null)
+    /** Mensaje de error legible para mostrar en la pantalla de login. */
     val errorMessage: State<String?> = _errorMessage
 
+    /**
+     * Autentica con [correo] y [password] en Supabase, almacena el JWT en [SessionManager],
+     * sincroniza la cuenta en el backend y ejecuta [onSuccess] si todo concluye correctamente.
+     */
     fun login(correo: String, password: String, onSuccess: () -> Unit) {
         viewModelScope.launch {
             _isLoading.value = true
             _errorMessage.value = null
 
             try {
-                // 1. Autenticación oficial con el SDK de Supabase Auth
                 SupabaseClientInstance.client.auth.signInWith(Email) {
                     email = correo
                     this.password = password
                 }
 
-                // 2. Obtenemos la sesión actual y extraemos el token real (JWT)
                 val session = SupabaseClientInstance.client.auth.currentSessionOrNull()
                 val realToken = session?.accessToken ?: throw Exception("No se pudo obtener la sesión")
 
-                // 3. Asignamos el token al SessionManager global de Retrofit
                 SessionManager.setToken(realToken)
 
-                // 4. Llamamos al backend de Go usando la instancia global
                 RetrofitClient.apiService.bootstrapAccount()
 
-                // 5. Guardamos localmente y avanzamos
                 saveTokenLocally(realToken)
                 _isLoading.value = false
                 onSuccess()

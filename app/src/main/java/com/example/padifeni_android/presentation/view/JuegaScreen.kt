@@ -30,6 +30,14 @@ private fun roundsForDifficulty(difficulty: String): Int? = when (difficulty.tri
     else -> null
 }
 
+/**
+ * Pantalla de entrada al modo multijugador Juega.
+ * Permite crear una partida eligiendo dificultad y secciones temáticas, o unirse
+ * a una sala existente mediante un código PIN de 6 caracteres sin ambigüedades.
+ *
+ * @param navController Controlador de navegación dentro de `juega_flow`.
+ * @param viewModel ViewModel compartido de la sesión multijugador.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JuegaScreen(
@@ -58,7 +66,6 @@ fun JuegaScreen(
                     .fillMaxSize()
                     .padding(paddingValues)
             ) {
-                // 1. BARRA SUPERIOR FIJA
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     color = Color.White,
@@ -115,7 +122,6 @@ fun JuegaScreen(
                         CircularProgressIndicator(color = Color(0xFF7C3AED))
                     }
                 } else {
-                    // 2. CONTENIDO SCROLLABLE (Crear Partida + Unirse a Partida)
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxSize()
@@ -162,7 +168,6 @@ fun JuegaScreen(
                             )
                         }
 
-                        // SECCIÓN: DIFICULTAD (Selección única)
                         item {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
@@ -196,7 +201,6 @@ fun JuegaScreen(
                             }
                         }
 
-                        // SECCIÓN: SECCIONES / CATEGORÍAS (Selección Múltiple)
                         item {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(
@@ -249,7 +253,6 @@ fun JuegaScreen(
                             }
                         }
 
-                        // BOTÓN CREAR PARTIDA -> Entra a Sala de Espera como HOST (true)
                         item {
                             Button(
                                 onClick = {
@@ -272,7 +275,6 @@ fun JuegaScreen(
                             }
                         }
 
-                        // DIVISOR
                         item {
                             Row(
                                 modifier = Modifier
@@ -292,7 +294,6 @@ fun JuegaScreen(
                             }
                         }
 
-                        // SECCIÓN: UNIRSE A UNA PARTIDA -> Entra a Sala de Espera como JUGADOR (false)
                         item {
                             val pinLimpio = codigoJuego.trim()
                             val pinListo = pinLimpio.length == 6
