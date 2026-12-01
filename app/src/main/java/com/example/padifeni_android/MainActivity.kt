@@ -328,6 +328,8 @@ class MainActivity : ComponentActivity() {
 
                         LaunchedEffect(state.flujo) {
                             if (state.flujo == EstadoFlujoJuego.TERMINADA) {
+                                perfilViewModel.loadPerfilData(forceRefresh = true)
+                                tiendaViewModel.loadTiendaData(forceRefresh = true)
                                 navController.navigate("partida_terminada") {
                                     popUpTo("partida_en_curso") { inclusive = true }
                                 }

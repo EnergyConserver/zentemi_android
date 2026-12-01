@@ -6,8 +6,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.padifeni_android.domain.model.TiendaItem
 import com.example.padifeni_android.domain.usecase.GetTiendaDataUseCase
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
+import java.io.IOException
 
 /**
  * ViewModel de la Tienda que administra el saldo de monedas, el catálogo de diseños de cartas
@@ -37,14 +41,19 @@ class TiendaViewModel(
     /** Banner informativo tras comprar, equipar o producirse un error de red. */
     val statusMessage: State<String?> = _statusMessage
 
+    private var loadJob: Job? = null
+
     /** Carga puntos y artículos con reintento tras `400 ms` ante fallos transitorios. */
     fun loadTiendaData(forceRefresh: Boolean = false) {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _isLoading.value = true
             _statusMessage.value = null
             try {
                 val loadedPuntos = try {
                     getTiendaDataUseCase.getPuntos(forceRefresh)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (_: Exception) {
                     delay(400)
                     getTiendaDataUseCase.getPuntos(forceRefresh)
@@ -52,6 +61,8 @@ class TiendaViewModel(
 
                 val loadedItems = try {
                     getTiendaDataUseCase.getItems(forceRefresh)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (_: Exception) {
                     delay(400)
                     getTiendaDataUseCase.getItems(forceRefresh)
@@ -59,6 +70,8 @@ class TiendaViewModel(
 
                 _puntos.value = loadedPuntos
                 _items.value = loadedItems
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _statusMessage.value = e.localizedMessage ?: "Sin conexión para cargar la tienda"
             } finally {
@@ -86,23 +99,85 @@ class TiendaViewModel(
                     _statusMessage.value = "Compra realizada"
                     onTiendaUpdated()
                 }
-            } catch (_: Exception) {
-                _statusMessage.value = if (!item.owned) {
-                    "Conéctate a internet para comprar este artículo"
-                } else {
-                    "No se pudo sincronizar el cambio ahora"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val message = resolveStoreActionError(
+                    error = e,
+                    item = item,
+                    availablePoints = _puntos.value.toIntOrNull()
+                )
+                if (e is HttpException && e.code() == 409 && !item.owned) {
+                    runCatching {
+                        _puntos.value = getTiendaDataUseCase.getPuntos(forceRefresh = true)
+                        _items.value = getTiendaDataUseCase.getItems(forceRefresh = true)
+                    }
                 }
+                _statusMessage.value = message
             }
         }
     }
 
     /** Limpia la caché local y restablece el estado de tienda al cerrar sesión. */
     fun onSessionLoggedOut() {
+        loadJob?.cancel()
         viewModelScope.launch {
             getTiendaDataUseCase.clearCache()
             _puntos.value = "0"
             _items.value = emptyList()
             _statusMessage.value = null
+        }
+    }
+
+    internal companion object {
+        /** Traduce errores HTTP o de red al intentar comprar o equipar un artículo de tienda. */
+        fun resolveStoreActionError(
+            error: Throwable,
+            item: TiendaItem,
+            availablePoints: Int?
+        ): String {
+            if (error is HttpException) {
+                val errorBody = runCatching { error.response()?.errorBody()?.string() }
+                    .getOrNull()
+                    .orEmpty()
+                    .lowercase()
+                return when (error.code()) {
+                    409 -> when {
+                        errorBody.contains("price") ->
+                            "El precio del artículo cambió, catálogo actualizado"
+                        else ->
+                            "No tienes suficientes puntos para comprar este artículo"
+                    }
+                    401, 403 -> "Tu sesión expiró. Vuelve a iniciar sesión."
+                    404 -> if (item.owned) {
+                        "No se encontró el artículo en tu inventario"
+                    } else {
+                        "Artículo no disponible en la tienda"
+                    }
+                    else -> if (item.owned) {
+                        "No se pudo equipar el artículo en el servidor"
+                    } else {
+                        "No se pudo completar la compra en el servidor"
+                    }
+                }
+            }
+
+            if (error is IOException) {
+                if (!item.owned && availablePoints != null && availablePoints < item.price) {
+                    return "No tienes suficientes puntos para comprar este artículo"
+                }
+                return if (!item.owned) {
+                    "Conéctate a internet para comprar este artículo"
+                } else {
+                    "Conéctate a internet para equipar este artículo"
+                }
+            }
+
+            return if (!item.owned) {
+                "No se pudo completar la compra"
+            } else {
+                "No se pudo sincronizar el cambio ahora"
+            }
         }
     }
 }

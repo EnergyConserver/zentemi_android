@@ -29,7 +29,7 @@ class TiendaRepositoryImpl(
         val result: List<TiendaItem> = try {
             val remoteItems = apiService.getStoreItems()
             val mapped = remoteItems.map { dto -> dto.toDomain() }
-            val currentPuntos = cacheManager.loadTienda()?.puntos ?: "0"
+            val currentPuntos = cacheManager.loadTienda()?.puntos
             cacheManager.saveTienda(currentPuntos, mapped)
             mapped
         } catch (e: Exception) {
@@ -41,7 +41,7 @@ class TiendaRepositoryImpl(
 
     override suspend fun getPuntosDisponibles(forceRefresh: Boolean): String {
         if (!forceRefresh && cacheManager.hasCache()) {
-            cacheManager.loadTienda()?.let { return it.puntos }
+            cacheManager.loadTienda()?.puntos?.let { return it }
         }
 
         val puntos: String = try {
@@ -69,7 +69,7 @@ class TiendaRepositoryImpl(
     override suspend fun equiparItem(itemId: String) {
         apiService.equipInventoryItem(itemId)
         val updatedItems = apiService.getStoreItems().map { dto -> dto.toDomain() }
-        val currentCoins = cacheManager.loadTienda()?.puntos ?: "0"
+        val currentCoins = cacheManager.loadTienda()?.puntos
         cacheManager.saveTienda(currentCoins, updatedItems)
     }
 
