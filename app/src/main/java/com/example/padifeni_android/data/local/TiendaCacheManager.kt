@@ -15,7 +15,7 @@ import java.io.File
  * @property items Lista cacheada de artículos de tienda.
  */
 data class TiendaCacheData(
-    val puntos: String,
+    val puntos: String?,
     val items: List<TiendaItem>
 )
 
@@ -36,7 +36,7 @@ class TiendaCacheManager(
     }
 
     /** Guarda en `tienda_cache.json` los [puntos] disponibles y el listado [items]. */
-    suspend fun saveTienda(puntos: String, items: List<TiendaItem>) = withContext(Dispatchers.IO) {
+    suspend fun saveTienda(puntos: String?, items: List<TiendaItem>) = withContext(Dispatchers.IO) {
         val arr = JSONArray()
         items.forEach { item ->
             arr.put(
@@ -52,7 +52,9 @@ class TiendaCacheManager(
             )
         }
         val root = JSONObject().apply {
-            put("puntos", puntos)
+            if (puntos != null) {
+                put("puntos", puntos)
+            }
             put("items", arr)
         }
         cacheFile.writeText(root.toString(), Charsets.UTF_8)
@@ -64,7 +66,11 @@ class TiendaCacheManager(
 
         try {
             val root = JSONObject(cacheFile.readText(Charsets.UTF_8))
-            val puntos = root.optString("puntos", "0")
+            val puntos = if (root.has("puntos") && !root.isNull("puntos")) {
+                root.optString("puntos", "").takeIf { it.isNotEmpty() }
+            } else {
+                null
+            }
             val arr = root.optJSONArray("items") ?: JSONArray()
             val items = buildList {
                 for (i in 0 until arr.length()) {

@@ -43,9 +43,7 @@ fun TiendaScreen(
     val isMenuOpen = remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        if (items.isEmpty() && !isLoading) {
-            viewModel.loadTiendaData()
-        }
+        viewModel.loadTiendaData(forceRefresh = true)
     }
 
     Box(
