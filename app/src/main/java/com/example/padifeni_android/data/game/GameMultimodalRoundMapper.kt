@@ -56,10 +56,19 @@ data class MappedGameRound(
  *
  * @property mediaRepository Resolutor de imágenes (`img_<uuid>`) y audios (`audio_<uuid>`).
  */
-class GameMultimodalRoundMapper(
+class GameMultimodalRoundMapper internal constructor(
     catalog: List<GameCatalogEntry>,
-    private val mediaRepository: LocalMediaRepository
+    private val imageExists: (String) -> Boolean,
+    private val audioExists: (String) -> Boolean
 ) {
+    constructor(
+        catalog: List<GameCatalogEntry>,
+        mediaRepository: LocalMediaRepository
+    ) : this(
+        catalog = catalog,
+        imageExists = { itemId -> mediaRepository.imageId(itemId) != null },
+        audioExists = { itemId -> mediaRepository.audioId(itemId) != null }
+    )
     private val byId: Map<String, GameCatalogEntry> =
         catalog.filter { it.id.isNotBlank() }.associateBy { it.id.trim().lowercase(Locale.ROOT) }
 
@@ -104,26 +113,29 @@ class GameMultimodalRoundMapper(
             modality = questionModality
         )
 
-        val usedAnswerModalities = mutableSetOf<GameContentModality>()
-        val mappedAnswers = answers.mapIndexed { index, (answerId, answerContent, answerBackendType) ->
+        val resolvedAnswers = answers.mapIndexed { index, (answerId, answerContent, answerBackendType) ->
             val entry = resolvedAnswersEntries.getOrNull(index)
                 ?: resolveEntry(answerContent, preferredSection = questionEntry?.contentSection)
-
-            val modality = pickAnswerModality(
-                entry = entry,
-                backendType = answerBackendType,
-                rawContent = answerContent,
-                questionModality = mappedQuestion.modality,
-                usedModalities = usedAnswerModalities,
-                rng = rng
-            )
-            usedAnswerModalities.add(modality)
-
-            buildAnswer(
+            AnswerResolution(
                 id = answerId,
-                entry = entry,
                 rawContent = answerContent,
-                modality = modality
+                backendType = answerBackendType,
+                entry = entry
+            )
+        }
+
+        val answerModality = pickRoundAnswerModality(
+            resolvedAnswers = resolvedAnswers,
+            questionModality = mappedQuestion.modality,
+            rng = rng
+        )
+
+        val mappedAnswers = resolvedAnswers.map { resolved ->
+            buildAnswer(
+                id = resolved.id,
+                entry = resolved.entry,
+                rawContent = resolved.rawContent,
+                modality = answerModality
             )
         }
 
@@ -272,36 +284,43 @@ class GameMultimodalRoundMapper(
         }
     }
 
-    private fun pickAnswerModality(
-        entry: GameCatalogEntry?,
-        backendType: String,
-        rawContent: String,
+    private data class AnswerResolution(
+        val id: String,
+        val rawContent: String,
+        val backendType: String,
+        val entry: GameCatalogEntry?
+    )
+
+    private fun pickRoundAnswerModality(
+        resolvedAnswers: List<AnswerResolution>,
         questionModality: GameContentModality,
-        usedModalities: Set<GameContentModality>,
         rng: SeededRandom
     ): GameContentModality {
         val contractAllowed = allowedAnswerModalitiesFor(questionModality)
             .filter { it != GameContentModality.AUDIO }
 
-        val usableAllowed = contractAllowed.filter { modality ->
-            isModalityUsableForEntry(modality, entry, rawContent)
+        val usableForAll = contractAllowed.filter { modality ->
+            resolvedAnswers.isNotEmpty() && resolvedAnswers.all { resolved ->
+                isModalityUsableForEntry(modality, resolved.entry, resolved.rawContent)
+            }
         }
 
-        val pool = usableAllowed.ifEmpty { contractAllowed }
+        val pool = usableForAll
+            .ifEmpty { contractAllowed.filter { it != GameContentModality.IMAGE } }
+            .ifEmpty { contractAllowed }
 
-        val normalizedBackend = backendType.trim().lowercase(Locale.ROOT)
-        if (normalizedBackend == "image" &&
+        val allBackendImage = resolvedAnswers.isNotEmpty() &&
+            resolvedAnswers.all { resolved ->
+                resolved.backendType.trim().lowercase(Locale.ROOT) == "image"
+            }
+        if (allBackendImage &&
             GameContentModality.IMAGE in pool &&
-            entry != null &&
-            hasImage(entry.id) &&
             rng.nextInt(100) < 75
         ) {
             return GameContentModality.IMAGE
         }
 
-        val unusedPool = pool.filter { it !in usedModalities }
-        val finalCandidates = if (unusedPool.isNotEmpty()) unusedPool else pool
-        return finalCandidates[rng.nextInt(finalCandidates.size)]
+        return pool[rng.nextInt(pool.size)]
     }
 
     private fun buildQuestion(
@@ -435,8 +454,8 @@ class GameMultimodalRoundMapper(
             ?: trimmed
     }
 
-    private fun hasImage(itemId: String): Boolean = mediaRepository.imageId(itemId) != null
-    private fun hasAudio(itemId: String): Boolean = mediaRepository.audioId(itemId) != null
+    private fun hasImage(itemId: String): Boolean = imageExists(itemId)
+    private fun hasAudio(itemId: String): Boolean = audioExists(itemId)
 
     private fun normalizeText(value: String): String {
         val lower = value.trim().lowercase(Locale.ROOT)
