@@ -61,7 +61,7 @@ fun SalaEsperaScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
+                .systemBarsPadding()
         ) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
