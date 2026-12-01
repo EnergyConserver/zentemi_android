@@ -4,13 +4,17 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -51,7 +55,16 @@ fun JuegaScreen(
 
     var codigoJuego by remember { mutableStateOf("") }
     var codigoError by remember { mutableStateOf(false) }
+    var isPinFocused by remember { mutableStateOf(false) }
     val isMenuOpen = remember { mutableStateOf(false) }
+    val joinSectionBringIntoView = remember { BringIntoViewRequester() }
+    val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
+
+    LaunchedEffect(isPinFocused, imeBottom) {
+        if (isPinFocused && imeBottom > 0) {
+            joinSectionBringIntoView.bringIntoView()
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -59,7 +72,8 @@ fun JuegaScreen(
             .background(Color(0xFFF8F6FC))
     ) {
         Scaffold(
-            containerColor = Color(0xFFF8F6FC)
+            containerColor = Color(0xFFF8F6FC),
+            contentWindowInsets = ScaffoldDefaults.contentWindowInsets.union(WindowInsets.ime)
         ) { paddingValues ->
             Column(
                 modifier = Modifier
@@ -176,25 +190,19 @@ fun JuegaScreen(
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFF4C18C9)
                                 )
-                                Row(
+                                FlowRow(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     opcionesBackend.dificultades.forEach { nivel ->
                                         val seleccionada = criterios.dificultad == nivel
                                         val rounds = roundsForDifficulty(nivel)
                                         val labelText = if (rounds != null) "$nivel · $rounds" else nivel
-                                        FilterChip(
+                                        JuegaFilterChip(
+                                            text = labelText,
                                             selected = seleccionada,
-                                            onClick = { viewModel.actualizarDificultad(nivel) },
-                                            label = { Text(text = labelText, fontSize = 12.sp) },
-                                            colors = FilterChipDefaults.filterChipColors(
-                                                selectedContainerColor = Color(0xFF7C3AED),
-                                                selectedLabelColor = Color.White,
-                                                containerColor = Color.White,
-                                                labelColor = Color(0xFF4C18C9)
-                                            ),
-                                            shape = RoundedCornerShape(20.dp)
+                                            onClick = { viewModel.actualizarDificultad(nivel) }
                                         )
                                     }
                                 }
@@ -216,28 +224,18 @@ fun JuegaScreen(
                                     )
                                 }
 
-                                val filas = opcionesBackend.categorias.chunked(4)
-                                filas.forEach { fila ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        fila.forEach { categoria ->
-                                            val seleccionada = criterios.categoriasSeleccionadas.contains(categoria)
-                                            FilterChip(
-                                                selected = seleccionada,
-                                                onClick = { viewModel.toggleCategoria(categoria) },
-                                                label = { Text(text = categoria, fontSize = 12.sp) },
-                                                colors = FilterChipDefaults.filterChipColors(
-                                                    selectedContainerColor = Color(0xFF7C3AED),
-                                                    selectedLabelColor = Color.White,
-                                                    containerColor = Color.White,
-                                                    labelColor = Color(0xFF4C18C9)
-                                                ),
-                                                shape = RoundedCornerShape(20.dp),
-                                                modifier = Modifier.weight(1f, fill = false)
-                                            )
-                                        }
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    opcionesBackend.categorias.forEach { categoria ->
+                                        val seleccionada = criterios.categoriasSeleccionadas.contains(categoria)
+                                        JuegaFilterChip(
+                                            text = categoria,
+                                            selected = seleccionada,
+                                            onClick = { viewModel.toggleCategoria(categoria) }
+                                        )
                                     }
                                 }
 
@@ -300,7 +298,9 @@ fun JuegaScreen(
 
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.padding(bottom = 32.dp)
+                                modifier = Modifier
+                                    .bringIntoViewRequester(joinSectionBringIntoView)
+                                    .padding(bottom = 32.dp)
                             ) {
                                 Text(
                                     text = "Unirse a una partida",
@@ -333,7 +333,8 @@ fun JuegaScreen(
                                     isError = codigoError,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(60.dp),
+                                        .height(60.dp)
+                                        .onFocusChanged { isPinFocused = it.isFocused },
                                     shape = RoundedCornerShape(16.dp),
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedContainerColor = Color.White,
@@ -391,4 +392,32 @@ fun JuegaScreen(
             onDismiss = { isMenuOpen.value = false }
         )
     }
+}
+
+/** Chip de selección sin salto de línea interno para evitar cortes de palabra en filas ajustables. */
+@Composable
+private fun JuegaFilterChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = {
+            Text(
+                text = text,
+                fontSize = 12.sp,
+                maxLines = 1,
+                softWrap = false
+            )
+        },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = Color(0xFF7C3AED),
+            selectedLabelColor = Color.White,
+            containerColor = Color.White,
+            labelColor = Color(0xFF4C18C9)
+        ),
+        shape = RoundedCornerShape(20.dp)
+    )
 }
