@@ -60,7 +60,7 @@ import kotlinx.coroutines.runBlocking
  * incluyendo el subgrafo compartido `juega_flow` para [JuegaSessionViewModel].
  */
 class MainActivity : ComponentActivity() {
-    /** Inicializa el árbol Compose, la inyección manual y las rutas de navegación. */
+      /** Inicializa el árbol Compose, la inyección manual y las rutas de navegación. */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
