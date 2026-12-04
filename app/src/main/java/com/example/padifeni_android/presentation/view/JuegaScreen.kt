@@ -127,14 +127,11 @@ fun JuegaScreen(
                 }
 
                 if (state.isLoading) {
-                    Box(
+                    Spacer(
                         modifier = Modifier
                             .fillMaxSize()
-                            .weight(1f),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(color = Color(0xFF7C3AED))
-                    }
+                            .weight(1f)
+                    )
                 } else {
                     LazyColumn(
                         modifier = Modifier

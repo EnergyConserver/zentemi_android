@@ -4,6 +4,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.padifeni_android.core.LoadingStateManager
 import com.example.padifeni_android.data.remote.RetrofitClient
 import com.example.padifeni_android.data.remote.SessionManager
 import com.example.padifeni_android.data.remote.SupabaseClientInstance
@@ -47,30 +48,32 @@ class RegisterViewModel(
             _errorMessage.value = null
 
             try {
-                SupabaseClientInstance.client.auth.signUpWith(Email) {
-                    email = correo.trim()
-                    this.password = password
-                    data = buildJsonObject {
-                        put("name", nombre.trim())
-                    }
-                }
-
-                var session = SupabaseClientInstance.client.auth.currentSessionOrNull()
-                if (session == null) {
-                    SupabaseClientInstance.client.auth.signInWith(Email) {
+                LoadingStateManager.perform("Creando cuenta...") {
+                    SupabaseClientInstance.client.auth.signUpWith(Email) {
                         email = correo.trim()
                         this.password = password
+                        data = buildJsonObject {
+                            put("name", nombre.trim())
+                        }
                     }
-                    session = SupabaseClientInstance.client.auth.currentSessionOrNull()
+
+                    var session = SupabaseClientInstance.client.auth.currentSessionOrNull()
+                    if (session == null) {
+                        SupabaseClientInstance.client.auth.signInWith(Email) {
+                            email = correo.trim()
+                            this.password = password
+                        }
+                        session = SupabaseClientInstance.client.auth.currentSessionOrNull()
+                    }
+
+                    val realToken = session?.accessToken
+                        ?: throw Exception("No se pudo obtener la sesión tras el registro")
+
+                    SessionManager.setToken(realToken)
+                    RetrofitClient.apiService.bootstrapAccount()
+
+                    saveSessionLocally(realToken)
                 }
-
-                val realToken = session?.accessToken
-                    ?: throw Exception("No se pudo obtener la sesión tras el registro")
-
-                SessionManager.setToken(realToken)
-                RetrofitClient.apiService.bootstrapAccount()
-
-                saveSessionLocally(realToken)
                 _isLoading.value = false
                 onSuccess(correo.trim())
 

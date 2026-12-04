@@ -4,6 +4,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.padifeni_android.core.LoadingStateManager
 import com.example.padifeni_android.data.remote.RetrofitClient
 import com.example.padifeni_android.data.remote.SessionManager
 import com.example.padifeni_android.data.remote.SupabaseClientInstance
@@ -40,19 +41,21 @@ class LoginViewModel(
             _errorMessage.value = null
 
             try {
-                SupabaseClientInstance.client.auth.signInWith(Email) {
-                    email = correo
-                    this.password = password
+                LoadingStateManager.perform("Iniciando sesión...") {
+                    SupabaseClientInstance.client.auth.signInWith(Email) {
+                        email = correo
+                        this.password = password
+                    }
+
+                    val session = SupabaseClientInstance.client.auth.currentSessionOrNull()
+                    val realToken = session?.accessToken ?: throw Exception("No se pudo obtener la sesión")
+
+                    SessionManager.setToken(realToken)
+
+                    RetrofitClient.apiService.bootstrapAccount()
+
+                    saveTokenLocally(realToken)
                 }
-
-                val session = SupabaseClientInstance.client.auth.currentSessionOrNull()
-                val realToken = session?.accessToken ?: throw Exception("No se pudo obtener la sesión")
-
-                SessionManager.setToken(realToken)
-
-                RetrofitClient.apiService.bootstrapAccount()
-
-                saveTokenLocally(realToken)
                 _isLoading.value = false
                 onSuccess()
 
