@@ -68,7 +68,18 @@ class JuegaSessionViewModel(
     private var currentUserId: String = ""
     private var currentUserName: String = "Tú"
     private var timerJob: Job? = null
+    private var pendingTransitionJob: Job? = null
+    private var feedbackHoldUntilMs: Long = 0L
     private var roundMapper: GameMultimodalRoundMapper? = null
+
+    private companion object {
+        const val FEEDBACK_DISPLAY_DELAY_MS = 1_000L
+    }
+
+    private fun nowMonotonicMs(): Long = System.nanoTime() / 1_000_000L
+
+    private fun remainingFeedbackDelayMs(): Long =
+        (feedbackHoldUntilMs - nowMonotonicMs()).coerceAtLeast(0L)
 
     init {
         cargarOpcionesIniciales()
@@ -383,10 +394,16 @@ class JuegaSessionViewModel(
     }
 
     private fun aplicarRonda(round: WSRoundPayload) {
+        pendingTransitionJob?.cancel()
         audioPlayer.stop()
-        val segundos = calcularSegundosRestantes(round.serverNow, round.roundEndsAt)
+        val waitMs = remainingFeedbackDelayMs()
+        if (waitMs > 0L) {
+            timerJob?.cancel()
+        }
+        val receivedAtMs = nowMonotonicMs()
+        val segundosIniciales = calcularSegundosRestantes(round.serverNow, round.roundEndsAt)
 
-        viewModelScope.launch {
+        pendingTransitionJob = viewModelScope.launch {
             val mapper = ensureCatalogLoaded()
             val mapped = mapper.mapRound(
                 sessionId = round.sessionId,
@@ -399,12 +416,20 @@ class JuegaSessionViewModel(
             val preguntaMapped = toPreguntaActual(mapped.question)
             val cartasMapped = mapped.answers.map { toCartaOpcion(it) }
 
+            val pendingWaitMs = (waitMs - (nowMonotonicMs() - receivedAtMs)).coerceAtLeast(0L)
+            if (pendingWaitMs > 0L) {
+                delay(pendingWaitMs)
+            }
+
+            val elapsedSeconds = ((nowMonotonicMs() - receivedAtMs) / 1000L).toInt()
+            val segundosAjustados = (segundosIniciales - elapsedSeconds).coerceAtLeast(0)
+
             _state.value = _state.value.copy(
                 sessionId = round.sessionId,
                 flujo = EstadoFlujoJuego.EN_CURSO,
                 rondaActual = round.currentRoundNumber,
                 totalRondas = round.totalRounds,
-                segundosRestantes = segundos,
+                segundosRestantes = segundosAjustados,
                 pregunta = preguntaMapped,
                 opcionesCartas = cartasMapped,
                 cartaSeleccionadaId = null,
@@ -415,11 +440,13 @@ class JuegaSessionViewModel(
             )
 
             reproducirAudioPreguntaSiAplica(preguntaMapped)
-            iniciarTemporizador(segundos)
+            iniciarTemporizador(segundosAjustados)
         }
     }
 
     private fun aplicarStateSync(sync: WSStateSyncPayload) {
+        pendingTransitionJob?.cancel()
+        feedbackHoldUntilMs = 0L
         audioPlayer.stop()
         val flujo = when (sync.status) {
             "in_progress" -> EstadoFlujoJuego.EN_CURSO
@@ -476,6 +503,10 @@ class JuegaSessionViewModel(
     }
 
     private fun aplicarResultadoRespuesta(result: WSAnswerResultPayload) {
+        feedbackHoldUntilMs = nowMonotonicMs() + FEEDBACK_DISPLAY_DELAY_MS
+        if (result.roundAdvanced || result.gameEnded) {
+            timerJob?.cancel()
+        }
         _state.value = _state.value.copy(
             tusPuntos = result.totalScore,
             ultimaRespuestaCorrecta = result.correct,
@@ -484,30 +515,38 @@ class JuegaSessionViewModel(
     }
 
     private fun aplicarFinPartida(ended: WSGameEndedPayload) {
+        pendingTransitionJob?.cancel()
         timerJob?.cancel()
         audioPlayer.stop()
+        val waitMs = remainingFeedbackDelayMs()
 
-        val ranking = ended.leaderboard
-            .sortedByDescending { it.score }
-            .mapIndexed { index, entry ->
-                val esMio = currentUserId.isNotBlank() &&
-                        entry.playerId.equals(currentUserId, ignoreCase = true)
-                RankingPlayer(
-                    puesto = index + 1,
-                    playerId = entry.playerId,
-                    nombre = if (esMio) currentUserName else "Jugador ${index + 1}",
-                    puntos = entry.score,
-                    esUsuario = esMio
-                )
+        pendingTransitionJob = viewModelScope.launch {
+            if (waitMs > 0L) {
+                delay(waitMs)
             }
 
-        val puntuacionUsuario = ranking.firstOrNull { it.esUsuario }?.puntos ?: _state.value.tusPuntos
+            val ranking = ended.leaderboard
+                .sortedByDescending { it.score }
+                .mapIndexed { index, entry ->
+                    val esMio = currentUserId.isNotBlank() &&
+                            entry.playerId.equals(currentUserId, ignoreCase = true)
+                    RankingPlayer(
+                        puesto = index + 1,
+                        playerId = entry.playerId,
+                        nombre = if (esMio) currentUserName else "Jugador ${index + 1}",
+                        puntos = entry.score,
+                        esUsuario = esMio
+                    )
+                }
 
-        _state.value = _state.value.copy(
-            flujo = EstadoFlujoJuego.TERMINADA,
-            tusPuntos = puntuacionUsuario,
-            rankingFinal = ranking
-        )
+            val puntuacionUsuario = ranking.firstOrNull { it.esUsuario }?.puntos ?: _state.value.tusPuntos
+
+            _state.value = _state.value.copy(
+                flujo = EstadoFlujoJuego.TERMINADA,
+                tusPuntos = puntuacionUsuario,
+                rankingFinal = ranking
+            )
+        }
     }
 
     private fun toPreguntaActual(
@@ -579,6 +618,8 @@ class JuegaSessionViewModel(
 
     /** Cancela temporizador y audio, cierra el WebSocket y restablece el estado conservando criterios y opciones. */
     fun salirDePartida() {
+        pendingTransitionJob?.cancel()
+        feedbackHoldUntilMs = 0L
         timerJob?.cancel()
         audioPlayer.stop()
         socketClient.disconnect()
@@ -590,6 +631,7 @@ class JuegaSessionViewModel(
     }
 
     override fun onCleared() {
+        pendingTransitionJob?.cancel()
         timerJob?.cancel()
         audioPlayer.release()
         socketClient.disconnect()
