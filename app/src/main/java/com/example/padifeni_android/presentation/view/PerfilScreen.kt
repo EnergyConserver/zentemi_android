@@ -103,14 +103,11 @@ fun PerfilScreen(
 
                 when {
                     isLoading && perfil == null -> {
-                        Box(
+                        Spacer(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .weight(1f),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(color = Color(0xFF4C18C9))
-                        }
+                                .weight(1f)
+                        )
                     }
 
                     errorMessage != null && perfil == null -> {

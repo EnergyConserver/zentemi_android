@@ -4,6 +4,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.padifeni_android.core.LoadingStateManager
 import com.example.padifeni_android.data.game.GameCatalogEntry
 import com.example.padifeni_android.data.game.GameDisplayMediaType
 import com.example.padifeni_android.data.game.GameMultimodalRoundMapper
@@ -108,10 +109,12 @@ class JuegaSessionViewModel(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, errorMensaje = null)
             try {
-                val opciones = repository.getOpcionesCreacionPartida()
-                _opcionesBackend.value = opciones
-                if (opciones.dificultades.isNotEmpty() && _criterios.value.dificultad.isBlank()) {
-                    _criterios.value = _criterios.value.copy(dificultad = opciones.dificultades.first())
+                LoadingStateManager.perform {
+                    val opciones = repository.getOpcionesCreacionPartida()
+                    _opcionesBackend.value = opciones
+                    if (opciones.dificultades.isNotEmpty() && _criterios.value.dificultad.isBlank()) {
+                        _criterios.value = _criterios.value.copy(dificultad = opciones.dificultades.first())
+                    }
                 }
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
@@ -250,15 +253,18 @@ class JuegaSessionViewModel(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, errorMensaje = null)
             try {
-                ensureCatalogLoaded()
-                cargarTarjetaEquipada()
-                if (currentUserId.isBlank()) {
-                    cargarIdentidadUsuario()
+                val (created, hostId) = LoadingStateManager.perform("Creando partida...") {
+                    ensureCatalogLoaded()
+                    cargarTarjetaEquipada()
+                    if (currentUserId.isBlank()) {
+                        cargarIdentidadUsuario()
+                    }
+                    val resolvedHostId = currentUserId.ifBlank {
+                        SupabaseClientInstance.client.auth.currentSessionOrNull()?.user?.id.orEmpty()
+                    }
+                    val sessionCreated = repository.crearPartida(hostId = resolvedHostId, criterios = _criterios.value)
+                    sessionCreated to resolvedHostId
                 }
-                val hostId = currentUserId.ifBlank {
-                    SupabaseClientInstance.client.auth.currentSessionOrNull()?.user?.id.orEmpty()
-                }
-                val created = repository.crearPartida(hostId = hostId, criterios = _criterios.value)
 
                 _state.value = _state.value.copy(
                     sessionId = created.sessionId,
@@ -291,13 +297,15 @@ class JuegaSessionViewModel(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, errorMensaje = null)
             try {
-                ensureCatalogLoaded()
-                cargarTarjetaEquipada()
-                if (currentUserId.isBlank()) {
-                    cargarIdentidadUsuario()
-                }
-                val playerId = currentUserId.ifBlank {
-                    SupabaseClientInstance.client.auth.currentSessionOrNull()?.user?.id.orEmpty()
+                val playerId = LoadingStateManager.perform("Uniéndose a la partida...") {
+                    ensureCatalogLoaded()
+                    cargarTarjetaEquipada()
+                    if (currentUserId.isBlank()) {
+                        cargarIdentidadUsuario()
+                    }
+                    currentUserId.ifBlank {
+                        SupabaseClientInstance.client.auth.currentSessionOrNull()?.user?.id.orEmpty()
+                    }
                 }
 
                 _state.value = _state.value.copy(

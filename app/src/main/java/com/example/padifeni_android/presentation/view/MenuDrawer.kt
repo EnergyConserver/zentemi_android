@@ -23,6 +23,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -37,7 +38,15 @@ import com.example.padifeni_android.data.datasource.AuthLocalDataSource
 import com.example.padifeni_android.data.remote.SessionManager
 import com.example.padifeni_android.data.remote.SupabaseClientInstance
 import io.github.jan.supabase.auth.auth
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Acción global de cierre de sesión provista desde `MainActivity` para que cualquier pantalla
+ * con [MenuDrawer] ejecute la limpieza completa de sesión y cachés antes de volver al login.
+ */
+val LocalLogoutAction = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /**
  * Menú lateral superpuesto compartido entre los módulos principales de la aplicación.
@@ -56,6 +65,7 @@ fun MenuDrawer(
     onBeforeNavigate: () -> Unit = {}
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val globalLogout = LocalLogoutAction.current
 
     fun navigateToRoute(route: String) {
         onBeforeNavigate()
@@ -136,15 +146,21 @@ fun MenuDrawer(
                         onClick = {
                             onBeforeNavigate()
                             onDismiss()
-                            coroutineScope.launch {
-                                runCatching { SupabaseClientInstance.client.auth.signOut() }
-                                SessionManager.setToken(null)
-                                val localDataSource = AuthLocalDataSource(navController.context)
-                                localDataSource.setLoggedIn(false)
-                            }
-
-                            navController.navigate("inicio") {
-                                popUpTo(0) { inclusive = true }
+                            if (globalLogout != null) {
+                                globalLogout()
+                            } else {
+                                coroutineScope.launch {
+                                    withContext(NonCancellable) {
+                                        SessionManager.setToken(null)
+                                        val localDataSource = AuthLocalDataSource(navController.context.applicationContext)
+                                        localDataSource.setLoggedIn(false)
+                                        runCatching { SupabaseClientInstance.client.auth.signOut() }
+                                        runCatching { SupabaseClientInstance.client.auth.clearSession() }
+                                    }
+                                    navController.navigate("inicio") {
+                                        popUpTo(0) { inclusive = true }
+                                    }
+                                }
                             }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF383C)),

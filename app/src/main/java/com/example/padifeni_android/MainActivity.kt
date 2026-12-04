@@ -4,16 +4,27 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
+import com.example.padifeni_android.core.LoadingStateManager
 import com.example.padifeni_android.data.datasource.AuthLocalDataSource
 import com.example.padifeni_android.data.local.AprendeCacheManager
 import com.example.padifeni_android.data.local.LocalAudioPlayer
@@ -36,6 +47,8 @@ import com.example.padifeni_android.presentation.view.AprendeScreen
 import com.example.padifeni_android.presentation.view.CrearCuentaScreen
 import com.example.padifeni_android.presentation.view.IniciarSesionScreen
 import com.example.padifeni_android.presentation.view.JuegaScreen
+import com.example.padifeni_android.presentation.view.LoadingScreen
+import com.example.padifeni_android.presentation.view.LocalLogoutAction
 import com.example.padifeni_android.presentation.view.PartidaEnCursoScreen
 import com.example.padifeni_android.presentation.view.PartidaTerminadaScreen
 import com.example.padifeni_android.presentation.view.PerfilScreen
@@ -49,8 +62,11 @@ import com.example.padifeni_android.presentation.viewmodel.PerfilViewModel
 import com.example.padifeni_android.presentation.viewmodel.RegisterViewModel
 import com.example.padifeni_android.presentation.viewmodel.TiendaViewModel
 import io.github.jan.supabase.auth.auth
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 
 /**
  * Actividad principal y punto de entrada de Zentemi.
@@ -136,13 +152,56 @@ class MainActivity : ComponentActivity() {
                 }
             )
 
-            NavHost(
-                navController = navController,
-                startDestination = startScreen
-            ) {
-                composable("inicio") {
-                    val localDataSource = AuthLocalDataSource(applicationContext)
+            val navBackStackEntry by navController.currentBackStackEntryAsState()
+            val currentRoute = navBackStackEntry?.destination?.route
+            val isScreenLoading = when (currentRoute) {
+                "aprende" -> aprendeViewModel.isLoading.value
+                "perfil" -> perfilViewModel.isLoading.value && perfilViewModel.perfil.value == null
+                "tienda" -> tiendaViewModel.isLoading.value && tiendaViewModel.items.value.isEmpty()
+                else -> false
+            }
+            val showGlobalLoading = LoadingStateManager.isLoading || isScreenLoading
 
+            val performLogout: () -> Unit = {
+                if (!LoadingStateManager.isLoading) {
+                    coroutineScope.launch {
+                        LoadingStateManager.perform("Cerrando sesión...") {
+                            withContext(NonCancellable) {
+                                SessionManager.setToken(null)
+                                localDataSource.setLoggedIn(false)
+
+                                aprendeViewModel.onSessionLoggedOut()
+                                perfilViewModel.onSessionLoggedOut()
+                                tiendaViewModel.onSessionLoggedOut()
+
+                                val mediaRepo = LocalMediaRepository(applicationContext)
+                                runCatching { AprendeCacheManager(applicationContext, mediaRepo).clearCache() }
+                                runCatching { PerfilCacheManager(applicationContext).clearCache() }
+                                runCatching { TiendaCacheManager(applicationContext).clearCache() }
+
+                                try {
+                                    SupabaseClientInstance.client.auth.signOut()
+                                } catch (_: Exception) {
+                                }
+                                runCatching {
+                                    SupabaseClientInstance.client.auth.clearSession()
+                                }
+                            }
+                        }
+                        navController.navigate("inicio") {
+                            popUpTo(0) { inclusive = true }
+                        }
+                    }
+                }
+            }
+
+            CompositionLocalProvider(LocalLogoutAction provides performLogout) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    NavHost(
+                        navController = navController,
+                        startDestination = startScreen
+                    ) {
+                composable("inicio") {
                     val viewModel: LoginViewModel = viewModel(
                         factory = object : ViewModelProvider.Factory {
                             @Suppress("UNCHECKED_CAST")
@@ -171,8 +230,6 @@ class MainActivity : ComponentActivity() {
                 }
 
                 composable("crear_cuenta") {
-                    val localDataSource = AuthLocalDataSource(applicationContext)
-
                     val viewModel: RegisterViewModel = viewModel(
                         factory = object : ViewModelProvider.Factory {
                             @Suppress("UNCHECKED_CAST")
@@ -233,21 +290,7 @@ class MainActivity : ComponentActivity() {
                     PerfilScreen(
                         viewModel = perfilViewModel,
                         navController = navController,
-                        onCerrarSesionClick = {
-                            aprendeViewModel.onSessionLoggedOut()
-                            perfilViewModel.onSessionLoggedOut()
-                            tiendaViewModel.onSessionLoggedOut()
-                            runBlocking {
-                                try {
-                                    SupabaseClientInstance.client.auth.signOut()
-                                } catch (e: Exception) {}
-                                SessionManager.setToken(null)
-                                localDataSource.setLoggedIn(false)
-                            }
-                            navController.navigate("inicio") {
-                                popUpTo(0) { inclusive = true }
-                            }
-                        }
+                        onCerrarSesionClick = performLogout
                     )
                 }
                 navigation(
@@ -368,6 +411,16 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+            }
+
+                AnimatedVisibility(
+                    visible = showGlobalLoading,
+                    enter = fadeIn(animationSpec = tween(durationMillis = 220)),
+                    exit = fadeOut(animationSpec = tween(durationMillis = 220))
+                ) {
+                    LoadingScreen(message = LoadingStateManager.message)
+                }
+            }
             }
         }
     }

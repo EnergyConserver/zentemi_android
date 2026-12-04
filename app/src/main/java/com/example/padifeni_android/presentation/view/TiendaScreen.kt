@@ -145,12 +145,7 @@ fun TiendaScreen(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 if (isLoading && items.isEmpty()) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(color = Color(0xFF4C18C9))
-                    }
+                    Spacer(modifier = Modifier.fillMaxSize())
                 } else {
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(2),
