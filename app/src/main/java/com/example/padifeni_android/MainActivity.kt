@@ -40,6 +40,7 @@ import com.example.padifeni_android.presentation.view.PartidaEnCursoScreen
 import com.example.padifeni_android.presentation.view.PartidaTerminadaScreen
 import com.example.padifeni_android.presentation.view.PerfilScreen
 import com.example.padifeni_android.presentation.view.SalaEsperaScreen
+import com.example.padifeni_android.presentation.view.SobreNosotrosScreen
 import com.example.padifeni_android.presentation.view.TiendaScreen
 import com.example.padifeni_android.presentation.viewmodel.AprendeViewModel
 import com.example.padifeni_android.presentation.viewmodel.JuegaSessionViewModel
@@ -218,6 +219,12 @@ class MainActivity : ComponentActivity() {
                 composable("tienda") {
                     TiendaScreen(
                         viewModel = tiendaViewModel,
+                        navController = navController
+                    )
+                }
+
+                composable("sobre_nosotros") {
+                    SobreNosotrosScreen(
                         navController = navController
                     )
                 }
