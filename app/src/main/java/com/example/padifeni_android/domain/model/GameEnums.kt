@@ -30,7 +30,7 @@ enum class GameSection(
     val labelEs: String
 ) {
     FOOD("food", "Alimentos"),
-    FRUITS_VEGETABLES_PLANTS("fruits_vegetables_plants", "Alimentos"),
+    FRUITS_VEGETABLES_PLANTS("fruits_vegetables_plants", "Frutas y plantas"),
     ANIMALS("animals", "Animales"),
     KINSHIP("kinship", "Familia"),
     ADJECTIVES_COLORS("adjectives_colors", "Adjetivos/Colores"),

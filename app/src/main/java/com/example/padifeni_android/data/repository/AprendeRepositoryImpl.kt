@@ -58,6 +58,7 @@ class AprendeRepositoryImpl(
         return listOf(
             AprendeCategory("todo", "Todo (Todas las opciones)", R.drawable.ic_logo),
             AprendeCategory("Alimentos", "Alimentos", R.drawable.ic_logo),
+            AprendeCategory("Frutas y plantas", "Frutas y plantas", R.drawable.ic_logo),
             AprendeCategory("Animales", "Animales", R.drawable.ic_logo),
             AprendeCategory("Familia", "Familia", R.drawable.ic_logo),
             AprendeCategory("Adjetivos/Colores", "Adjetivos/Colores", R.drawable.ic_logo),
@@ -76,7 +77,8 @@ class AprendeRepositoryImpl(
         /** Traduce el slug `content_section` del backend a la etiqueta de categoría usada en la UI. */
         fun mapSectionToCategory(section: String): String {
             return when (section.lowercase()) {
-                "food", "fruits_vegetables_plants" -> "Alimentos"
+                "food" -> "Alimentos"
+                "fruits_vegetables_plants" -> "Frutas y plantas"
                 "animals" -> "Animales"
                 "kinship" -> "Familia"
                 "adjectives_colors" -> "Adjetivos/Colores"

@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Menú lateral superpuesto compartido entre los módulos principales de la aplicación.
- * Permite navegar entre Aprende, Juega, Tienda y Mi Perfil, además de cerrar sesión.
+ * Permite navegar entre Aprende, Juega, Tienda, Mi Perfil y Sobre nosotros, además de cerrar sesión.
  *
  * @param currentRoute Ruta activa para resaltar el elemento seleccionado.
  * @param navController Controlador de navegación para cambiar de módulo.
@@ -119,6 +119,9 @@ fun MenuDrawer(
                 }
                 MenuItem(icon = R.drawable.ic_profile, title = "Mi Perfil", isSelected = currentRoute == "perfil") {
                     navigateToRoute("perfil")
+                }
+                MenuItem(icon = R.drawable.ic_info, title = "Sobre nosotros", isSelected = currentRoute == "sobre_nosotros") {
+                    navigateToRoute("sobre_nosotros")
                 }
 
                 Spacer(modifier = Modifier.weight(1f))
